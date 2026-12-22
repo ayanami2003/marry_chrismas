@@ -18,7 +18,7 @@ let hand,target,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,pr
 async function fallback(token,standard=false){
  if(token!==session)return
  const request=++job
- worker?.terminate();worker=null;pendingFrame=false;ready=false;clearTimeout(initializing)
+ worker?.terminate();worker=null;pendingFrame=false;ready=false;result=null;clearTimeout(initializing)
  local?.close();local=null;fail=null
  try{
  const packed=standard?null:await prepare()
@@ -29,8 +29,7 @@ async function fallback(token,standard=false){
 }
 async function setup(token){
  try{
- if(apple){fallback(token);return}
- if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('fallback')
+ if(!window.Worker||!window.OffscreenCanvas||(!apple&&!window.createImageBitmap))throw Error('fallback')
  const packed=await prepare()
  if(token!==session)return
  const w=worker=new Worker(new URL('./tracker.js?v=live7',import.meta.url))
@@ -38,14 +37,15 @@ async function setup(token){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)
  }
- w.onerror=retry
+ w.onerror=e=>{e.preventDefault();retry(e)}
+ w.onmessageerror=retry
  w.onmessage=({data})=>{
   if(w!==worker)return
   if(data.error)return retry(data.error)
   if(data.ready){clearTimeout(initializing);ready=true;return}
   result=data;pendingFrame=false;frameCount++
  }
- initializing=setTimeout(()=>retry('timeout'),45000)
+ initializing=setTimeout(()=>retry('timeout'),packed?3800:45000)
  w.postMessage({packed})
  }catch{fallback(token)}
 }
@@ -103,6 +103,15 @@ function send(t){
  }
  pendingFrame=true;inFlight=t
  const dest=worker,token=session
+ // ImageBitmap(video) may be blank on iOS. Transfer the visible pixels to the
+ // worker and keep the same ImageData path if worker WebGL is unavailable.
+ if(apple){
+  try{
+   const pixels=ctx2.getImageData(0,0,w,h).data
+   dest.postMessage({pixels,w,h,t},[pixels.buffer])
+  }catch{fallback(token)}
+  return
+ }
  createImageBitmap(analysis).then(frame=>{
   if(dest!==worker){frame.close();return}
   dest.postMessage({frame,t},[frame])
