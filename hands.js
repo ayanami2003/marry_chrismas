@@ -1,14 +1,17 @@
-import {createDetector} from './detector.js?v=live6'
+import {createDetector,prepare,progress} from './detector.js?v=live7'
 const video=document.querySelector('video')
 const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
 const apple=/Apple/.test(navigator.vendor)||/iPhone|iPad|iPod/.test(navigator.userAgent)
 let inFlight=0,frameCount=0,job=0,attempt=0
 export function tracking(){
  if(fail)return '模型未就绪 · 点此重试'
- if(!ready)return '正在加载手势'
+ if(!ready){
+  const pct=progress()
+  return pct===100?'正在启动手势':pct?'加载手势 '+pct+'%':'正在加载手势'
+ }
  if(!frameCount)return '正在读取镜头'
  if(!hand)return '等待手掌'
- return ({open:'摊掌',pinch:'捏合',wave:'转动',fist:'握拳'})[stable]||'跟随中'
+ return ({open:'张掌',palm:'并指',pinch:'捏合',wave:'转动',fist:'握拳',victory:'比 V'})[stable]||'跟随中'
 }
 let stream,session=0,worker,local,ready=false,pendingFrame=false,result,fail,initializing
 let hand,target,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,previousX
@@ -17,15 +20,20 @@ async function fallback(token,standard=false){
  const request=++job
  worker?.terminate();worker=null;pendingFrame=false;ready=false;clearTimeout(initializing)
  local?.close();local=null;fail=null
- try{const detector=await createDetector(standard)
+ try{
+ const packed=standard?null:await prepare()
+ if(token!==session||request!==job)return
+ const detector=await createDetector(packed)
  if(token===session&&request===job){local=detector;ready=true}else detector.close()
  }catch(e){if(token===session&&request===job){fail=e;console.error(e)}}
 }
-function setup(token){
+async function setup(token){
  try{
  if(apple){fallback(token);return}
  if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('fallback')
- const w=worker=new Worker(new URL('./tracker.js?v=live6',import.meta.url))
+ const packed=await prepare()
+ if(token!==session)return
+ const w=worker=new Worker(new URL('./tracker.js?v=live7',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)
@@ -38,7 +46,7 @@ function setup(token){
   result=data;pendingFrame=false;frameCount++
  }
  initializing=setTimeout(()=>retry('timeout'),45000)
- w.postMessage({})
+ w.postMessage({packed})
  }catch{fallback(token)}
 }
 export let mirrored=true
@@ -46,6 +54,7 @@ export const mobile=/iPhone|iPod|iPad|Android/.test(navigator.userAgent)||(navig
 export async function start(facing=mobile?'environment':'user'){
  if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported')
  const token=++session;attempt=frameCount=inFlight=0
+ setup(token)
  const capture=await navigator.mediaDevices.getUserMedia({video:{
   facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}
  },audio:false})
@@ -57,7 +66,6 @@ export async function start(facing=mobile?'environment':'user'){
  stream=capture;video.hidden=false;video.style.opacity=1;video.muted=true;video.playsInline=true;video.autoplay=true;video.srcObject=stream
  await video.play()
  video.style.opacity=""
- if(token===session)setup(token)
 }
 export function stop(){
  session++;job++;clearTimeout(initializing)
@@ -67,11 +75,11 @@ export function stop(){
 }
 export function retryModel(){
  if(!stream)return
- frameCount=attempt=0;fallback(session,true)
+ frameCount=attempt=0;fallback(session)
 }
 function send(t){
  if(pendingFrame&&t-inFlight>1900){fallback(session);return}
- if(!ready||pendingFrame||t-lastTime<(worker?24:46)||video.readyState<2||video.videoWidth===0)return
+ if(!ready||pendingFrame||t-lastTime<(worker?24:32)||video.readyState<2||video.videoWidth===0)return
  lastTime=t
  // Match the visible cover crop, including landscape streams in portrait WebKit.
  // Read fresh pixels on a clock: Apple live streams may repeat currentTime.

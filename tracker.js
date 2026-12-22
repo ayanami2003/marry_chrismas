@@ -1,10 +1,10 @@
 // Classic worker so the MediaPipe WASM loader can use importScripts.
 let detector
-onmessage=async ({data:{frame,t}})=>{
+onmessage=async ({data:{frame,t,packed}})=>{
  try{
   if(!frame){
-   const {createDetector}=await import('./detector.js?v=live6')
-   detector=await createDetector()
+   const {createDetector}=await import('./detector.js?v=live7')
+   detector=await createDetector(packed)
    postMessage({ready:true})
   }else{
    const detected=detector.detectForVideo(frame,t)
