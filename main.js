@@ -6,7 +6,7 @@ import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
 
-let last=performance.now(),pointer=null,down=null,active=false,waiting=false,run=0,notice,photos=[],zoomed=false
+let resumeLens=null,last=performance.now(),pointer=null,down=null,active=false,waiting=false,run=0,notice,photos=[],zoomed=false
 function toast(message){
  clearTimeout(notice);$('#toast').textContent=message;$('#toast').hidden=false
  notice=setTimeout(()=>$('#toast').hidden=true,3450)
@@ -85,6 +85,7 @@ async function enable(automatic=false,facing){
  if(run!==id)return
  off()
  if(!automatic)toast(e.name==='NotAllowedError'?'请允许摄像头权限':e.name==='NotFoundError'?'未检测到摄像头':'无法开启摄像头')
+ return false
  }
 }
 status.onclick=()=>{if(tracking().includes('重试'))retryModel()}
@@ -92,8 +93,8 @@ camera.onclick=()=>enable()
 $('#flip').onclick=async()=>{
  const old=mirrored?'user':'environment'
  off()
- await enable(true,mirrored?'environment':'user')
- if(!active&&!waiting)await enable(false,old)
+ const changed=await enable(true,mirrored?'environment':'user')
+ if(changed===false&&!active&&!waiting)await enable(false,old)
  if(active&&(mirrored?'user':'environment')===old)toast('当前设备没有可切换的镜头')
 }
 modeButton.onclick=()=>{mode(!state.ar);skip()}
@@ -101,11 +102,33 @@ help.onclick=()=>{
  controls.hidden=!controls.hidden;syncInfo()
  help.setAttribute('aria-expanded',!controls.hidden)
 }
-window.addEventListener('pagehide',off)
-window.addEventListener('pageshow',event=>{if(event.persisted&&!active&&!waiting)enable(true)})
-document.addEventListener('visibilitychange',()=>{
- const feed=$('video')
- if(!document.hidden&&active&&feed.paused)feed.play().catch(()=>{off();toast('点击相机重新开启')})
+window.addEventListener('pagehide',()=>{
+ // Remember the choice, never turn a manually disabled camera back on.
+ resumeLens=active?(mirrored?'user':'environment'):null
+ off()
+})
+window.addEventListener('pageshow',event=>{
+ if(event.persisted&&resumeLens&&!active&&!waiting)enable(true,resumeLens)
+ resumeLens=null
+})
+document.addEventListener('visibilitychange',async()=>{
+ if(document.hidden)return
+ last=performance.now()
+ if(!active)return
+ const feed=$('video'),id=run
+ try{
+  if(!feed.srcObject?.active)throw Error('camera interrupted')
+  if(feed.paused)await feed.play()
+ }catch{
+  if(id!==run)return
+  const old=mirrored?'user':'environment',ar=state.ar
+  off()
+  if(await enable(true,old)===false)toast('点击相机重新开启')
+  else if(active&&!ar)mode(false)
+ }
+})
+window.addEventListener('online',()=>{
+ if(active&&tracking().includes('重试'))retryModel()
 })
 $('#replay').onclick=()=>{preview('');state.elevation=0;replay();mark()}
 world.onpointerdown=e=>{
