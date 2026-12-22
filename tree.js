@@ -462,7 +462,7 @@ export function tick(dt){
  tree.rotation.x=(state.elevation||0)+smooth(s)*.64
  tree.rotation.z=smooth(s)*(-.24+.09*sin(clock*.42))
  foliage.visible=s<.39&&t>1.55
- aurora.visible=!state.ar
+ aurora.visible=!state.ar||s<.97
  const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
  updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z,s)
@@ -532,16 +532,17 @@ export function tick(dt){
  return elapsed>=11.75
 }
 
-// Layered sheets of light in screen space, behind the 3D scene.
-const aurora = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+// Interpolate the distant aurora from a shallow curved sheet. At 4K this
+// evaluates the trigonometry at 12k vertices instead of millions of pixels.
+const aurora = new T.Mesh(new T.PlaneGeometry(2,2,256,48),new T.ShaderMaterial({
  transparent:true,depthTest:false,depthWrite:false,...glowBlend,uniforms,
- vertexShader:`varying vec2 screen;
- void main(){screen=uv;gl_Position=vec4(position.xy,1.,1.);}`,
- fragmentShader:`varying vec2 screen;uniform float time;
+ vertexShader:`
+ varying vec4 veil;uniform float time,cameraMix,spread;
  void main(){
- float x=screen.x,y=screen.y,t=time*.14;
+ float x=uv.x,y=.48+.52*uv.y,t=time*.14;
+ gl_Position=vec4(position.x,2.*y-1.,1.,1.);
  float fall=smoothstep(.48,.76,y)*(1.-smoothstep(.91,1.19,y));
- if(fall<.01)discard;
+
  vec3 sky=vec3(0.);
  for(int j=0;j<3;j++){
  float i=float(j),xx=x+i*.114+.042*sin(y*4.+t+i)+.017*cos(t*.8+10.*x);
@@ -552,8 +553,10 @@ const aurora = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
  vec3 tint=mix(vec3(.04,.83,.67),vec3(.29,.25,.83),.5+.48*cos(xx*8.+t-i*1.2));
  sky+=strands*f*tint*(.44+.47*sin(xx*7.-t*.56+i));
  }
- gl_FragColor=vec4(sky,.24*fall);
- }`
+ float mist=mix(.255,.137*(1.-spread),cameraMix);
+ veil=vec4(sky,fall*mist);
+ }`,
+ fragmentShader:`varying vec4 veil;void main(){gl_FragColor=veil;}`
 }))
 aurora.renderOrder=-10;aurora.frustumCulled=false;scene.add(aurora)
 
