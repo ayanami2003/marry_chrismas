@@ -6,6 +6,26 @@ const files=[
 const total=files.reduce((sum,f)=>sum+f.size,0)
 const loaded=[0,0]
 export const progress=()=>Math.floor(100*(loaded[0]+loaded[1])/total)
+let storage
+function cache(){
+ if(!storage)storage=new Promise(resolve=>{
+  // Storage can be restricted, or blocked until a suspended tab wakes up.
+  const timer=setTimeout(()=>resolve(null),450)
+  const req=indexedDB.open('starry-noel-tracker',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('models')
+  req.onerror=req.onblocked=()=>resolve(null)
+  req.onsuccess=()=>{clearTimeout(timer);resolve(req.result)}
+ }).catch(()=>null)
+ return storage
+}
+function read(db,key){
+ return new Promise(resolve=>{
+  const req=db.transaction('models').objectStore('models').get(key)
+  const timer=setTimeout(()=>resolve(null),350)
+  req.onsuccess=()=>{clearTimeout(timer);resolve(req.result)}
+  req.onerror=()=>resolve(null)
+ })
+}
 async function download(file,i){
  const cancel=new AbortController()
  let timer
@@ -33,7 +53,22 @@ async function unpack(bytes,file){
  return data
 }
 async function load(file,i){
- return unpack(await download(file,i),file)
+ const db=await cache(),key='v1:'+file.path
+ if(db){
+  try{
+   const saved=await read(db,key)
+   if(saved?.length===file.size){
+    const data=await unpack(saved,file)
+    loaded[i]=file.size
+    return data
+   }
+  }catch{} // Redownload an unreadable or damaged entry.
+ }
+ const bytes=await download(file,i)
+ const data=await unpack(bytes,file)
+ // Only the two validated, static model assets are persisted.
+ try{db?.transaction('models','readwrite').objectStore('models').put(bytes,key)}catch{}
+ return data
 }
 export function prepare(){
  if(typeof DecompressionStream!=='function')return Promise.resolve(null)
