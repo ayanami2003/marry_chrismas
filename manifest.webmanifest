@@ -1,0 +1,11 @@
+{
+ "name":"星愿圣诞树 · Starry Noël",
+ "short_name":"星愿圣诞树",
+ "lang":"zh-CN",
+ "start_url":"./",
+ "scope":"./",
+ "display":"standalone",
+ "theme_color":"#030b18",
+ "background_color":"#030b18",
+ "icons":[{"src":"lib/noel.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}

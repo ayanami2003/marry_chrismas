@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="night"><stop stop-color="#065371"/><stop offset=".65" stop-color="#082842"/><stop offset="1" stop-color="#030a23"/></radialGradient>
+ <linearGradient id="ice" x2=".27" y2="1"><stop stop-color="#fffadb"/><stop offset=".55" stop-color="#ffdb8c"/><stop offset="1" stop-color="#ef9f49"/></linearGradient>
+ <path id="branch" d="M0 0V-156M-45-123l45 40 45-40M-29-151l29 25 29-25M-27-68l27 25 27-25"/>
+ <path id="star" d="M0-27L5-5 25 0 5 5 0 27-5 5-25 0-5-5Z"/>
+</defs>
+<rect width="512" height="512" fill="url(#night)"/>
+<g transform="translate(256 256)" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+ <g stroke="#ffda92">
+ <use href="#branch"/><use href="#branch" transform="rotate(60)"/><use href="#branch" transform="rotate(120)"/><use href="#branch" transform="rotate(180)"/><use href="#branch" transform="rotate(240)"/><use href="#branch" transform="rotate(300)"/>
+ </g>
+ <g fill="url(#ice)">
+ <use href="#star" x="95" y="-151"/><use href="#star" x="-113" y="147"/>
+ <use href="#star" x="-178" y="-9"/><use href="#star" x="177" y="37"/>
+ </g>
+ <circle r="32" fill="#0a4760" stroke="#ffeabd" stroke-width="6"/>
+ <use href="#star" fill="#fff8cd"/>
+</g>
+</svg>

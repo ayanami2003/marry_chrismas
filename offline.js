@@ -3,7 +3,7 @@
 const prefix='starry-noel-shell-',version='live7',name=prefix+version
 const root=self.registration.scope
 const paths=[
- 'index.html','lib/vision_bundle.mjs','lib/wasm/vision_wasm_internal.js',
+ 'index.html','manifest.webmanifest','lib/noel.svg','lib/noel.png','lib/vision_bundle.mjs','lib/wasm/vision_wasm_internal.js',
  'lib/three.mjs','lib/script.ttf','fjord.webp','music.js','sparks.js','light.js','sky.js',
  'sky.js?v=live6',...['style.css','main.js','hands.js','ar.js','air.js','stars.js','detector.js',
  'tracker.js','tree.js','focus.js','gestures.js','quality.js','detail.js'].map(p=>p+'?v='+version)

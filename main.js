@@ -133,6 +133,7 @@ window.addEventListener('online',()=>{
 $('#replay').onclick=()=>{preview('');state.elevation=0;replay();mark()}
 world.onpointerdown=e=>{
  if(down)return
+ if(!controls.hidden){help.click();return}
  world.setPointerCapture(e.pointerId);state.drag=true;state.kick=0
  down={id:e.pointerId,x:e.clientX,y:e.clientY,prior:e.clientX,tilt:state.elevation||0,moved:false}
 }
@@ -213,7 +214,11 @@ document.addEventListener('fullscreenchange',()=>{
  $('#full path').setAttribute('d',full?'M3 9h6V3M15 3v6h6M3 15h6v6M15 21v-6h6':'M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5')
 })
 window.addEventListener('keydown',e=>{
- if(e.key==='Escape'){closePhoto();document.body.classList.remove('cinema')}
+ if(e.key==='Escape'){
+  closePhoto();document.body.classList.remove('cinema')
+  controls.hidden=true;help.setAttribute('aria-expanded','false')
+ }
+ if(!view.hidden&&['Enter',' '].includes(e.key)){e.preventDefault();closePhoto();return}
  if(album.open||!view.hidden)return
  if(e.key.toLowerCase()==='h')document.body.classList.toggle('cinema')
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();skip();state.open=!state.open;mark()}
