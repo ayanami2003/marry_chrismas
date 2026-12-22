@@ -107,24 +107,20 @@ export function mountGalaxy(scene,camera,u){
    }`
  }))
  points.frustumCulled=false;points.renderOrder=0;scene.add(points)
- let inclination=.72,heading=.3,scale=1,x=0,y=0
- return (state,pose,width,height,dt)=>{
+ // Only the viewport, clock and deliberate drags can affect the open
+ // galaxy. Its origin is the optical axis in camera space.
+ let inclination=.72,heading=.3,scale=1
+ return (width,height,dt,turn,tilt)=>{
   const s=u.spread.value
   points.visible=s>.1
   const aspect=width/height
-  const palm=state.ar&&pose.seen
   const k=s<.01?1:1-Math.exp(-dt*6)
-  // Keep the core in view, even with the hand close to an edge.
-  x+=((palm?(pose.x-width*.5)*2.45/height:0)-x)*k
-  y+=((palm?(.51*height-pose.y+pose.size*2)*2.1/height:.14)-y)*k
-  const tilt=palm?pose.roll*.24:0
   const portrait=1-T.MathUtils.smoothstep(aspect,.67,1.32)
-  heading+=(.24+.78*portrait+tilt-heading)*k
-  inclination+=(.63+.15*portrait+(palm?pose.pitch*.21:0)+(state.elevation||0)*.45-inclination)*k
-  scale+=(Math.max(1,aspect)*(1.21+.17*u.aperture.value)-scale)*k
+  heading+=(.24+.78*portrait-heading)*k
+  inclination+=(.63+.15*portrait+tilt*.45-inclination)*k
+  scale+=(Math.max(1,aspect)*1.36-scale)*k
   const zoom=scale*(.08+.92*T.MathUtils.smoothstep(s,.07,.98))
-  m.position.set(x,y,0)
-  m.rotation.set(inclination,state.angle*.41,heading,'ZXY')
+  m.rotation.set(inclination,u.time.value*.088+turn,heading,'ZXY')
   m.scale.setScalar(zoom)
   m.updateMatrix()
   // Limit depth on ultrawide displays while retaining perspective parallax.

@@ -1,10 +1,10 @@
-import {mountGalaxy,stellarOrbit} from './galaxy.js?v=live8'
-import {qualityController} from './quality.js?v=live8'
+import {mountGalaxy,stellarOrbit} from './galaxy.js?v=live8b'
+import {qualityController} from './quality.js?v=live8b'
 import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
-import {air,illumination} from './air.js?v=live8'
-import {createDetail} from './detail.js?v=live8'
-import {attachAR,fit} from './ar.js?v=live8'
+import {air,illumination} from './air.js?v=live8b'
+import {createDetail} from './detail.js?v=live8b'
+import {attachAR,fit} from './ar.js?v=live8b'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js?v=live6'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -13,8 +13,8 @@ camera.position.z=5/Math.tan(17.5*Math.PI/180)
 const rig=new T.Group(),tree=new T.Group()
 scene.add(rig);rig.add(tree)
 const pose=attachAR(scene,rig)
-export const state={ar:false,hand:null,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
-const uniforms={...illumination,disc:{value:new T.Matrix4()},pixels:{value:1},aperture:{value:1},intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
+export const state={ar:false,hand:null,open:false,discTurn:0,discTilt:0,drag:false,angle:0,kick:0,zoom:1,spread:0}
+const uniforms={...illumination,disc:{value:new T.Matrix4()},pixels:{value:1},intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
 const galaxy=mountGalaxy(scene,camera,uniforms)
 let width,height,scale,clock=0,baseY
 const quality=qualityController()
@@ -36,7 +36,7 @@ export function resize(){
 }
 const vtx=`
 attribute vec3 tint,farPos;attribute vec4 opt;
-uniform float time,unit,spread,burst,intro,isHalo,aperture;
+uniform float time,unit,spread,burst,intro,isHalo;
 uniform vec3 hand;uniform mat4 disc;uniform float pixels;
 varying vec3 c;varying float kind,opacity;
 void main(){
@@ -110,7 +110,7 @@ void main(){
   mv=mix(mv,disc*vec4(orbit,1.),expand);
  }
  float dist=length(mv.xy-hand.xy);
- float near=exp(-dist*dist*2.)*hand.z;
+ float near=exp(-dist*dist*2.)*hand.z*(1.-expand);
  mv.xy+=near*.17*(hand.xy-mv.xy);
  float z=15.858/-mv.z;
  if(kind==1.||kind==2.){
@@ -464,20 +464,12 @@ export function tick(dt){
  tree.rotation.z=smooth(s)*(-.24+.09*sin(clock*.42))
  foliage.visible=s<.39&&t>1.55
  aurora.visible=s<.97
- const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY)
+ const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY,s<.6)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
  updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z,s)
  const onPalm=state.ar&&fit.seen
- let radius=1
- if(onPalm&&state.hand){
-  const p=state.hand
-  const span=(i,j)=>Math.hypot(p[i].X-p[j].X,p[i].Y-p[j].Y,p[i].Z-p[j].Z)
-  const gap=span(8,20)/Math.max(.001,span(5,17))
-  radius*=.79+.27*smooth((gap-1.1)/1.63)
- }
- u.aperture.value+=(Math.max(.59,radius)-u.aperture.value)*(1-Math.exp(-dt*8))
  u.pixels.value=renderer.domElement.height*Math.pow(Math.min(2.25,Math.max(1,width/height)),.8)
- galaxy(state,fit,width,height,dt)
+ galaxy(width,height,dt,state.discTurn,state.discTilt)
  const unfurl=onPalm?fit.unfold:1
  if(onPalm&&t>11.75){
   u.intro.value=1.55+unfurl*10.4
@@ -488,7 +480,7 @@ export function tick(dt){
  }
  sparks.visible=state.ar&&u.intro.value>9&&s<.97
  baseDust.visible=s<.94&&u.intro.value>9.25
- fireworks.visible=u.burst.value<1.82
+ fireworks.visible=u.burst.value<1.82&&s<.87
  blizzard.visible=!state.ar&&s<.97
  trunk.visible=u.intro.value>8.1&&s<.09
  ribbon.material.opacity=smooth(unfurl*3)*(1-smooth(s*3))*smooth(flight*5)*(.88+.11*sin(clock*2))

@@ -1,6 +1,6 @@
 // Static files only. Camera frames and photos never enter this cache.
 // Keep each release isolated, including under a GitHub Pages project path.
-const prefix='starry-noel-shell-',version='live8',name=prefix+version
+const prefix='starry-noel-shell-',version='live8b',name=prefix+version
 const root=self.registration.scope
 const paths=[
  'index.html','manifest.webmanifest','lib/noel.svg','lib/noel.png','lib/vision_bundle.mjs','lib/wasm/vision_wasm_internal.js',

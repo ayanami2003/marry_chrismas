@@ -28,7 +28,7 @@ function palmFrame(p){
 export function attachAR(scene,rig){
  const mask=new T.InstancedMesh(new T.SphereGeometry(1,12,9),new T.MeshBasicMaterial({colorWrite:false,depthWrite:true}),15)
  mask.renderOrder=-50;mask.frustumCulled=false;scene.add(mask)
- return function pose(ar,p,dt,w,h,baseScale,baseY){
+ return function pose(ar,p,dt,w,h,baseScale,baseY,occlude){
   mask.count=0;mask.visible=false
   rig.visible=true
   if(!ar){
@@ -95,7 +95,7 @@ export function attachAR(scene,rig){
   rig.rotation.set(fit.pitch,fit.yaw,fit.roll,'ZXY')
   offset.set(0,-2.68*s,0).applyQuaternion(rig.quaternion)
   rig.position.set((fit.x-w*.5)*10/h*perspective,(h*.5-fit.y)*10/h*perspective,actualDepth).sub(offset)
-  if(p&&fit.unfold>.16){
+  if(occlude&&p&&fit.unfold>.16){
    const palmZ=p[5].z*.23+p[17].z*.18+p[9].z*.21+p[0].z*.38
    const world=a=>{
     const z=actualDepth+clamp((a.z-palmZ)/fit.span,-1,1)*s*4

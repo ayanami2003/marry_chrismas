@@ -1,7 +1,7 @@
-import {focusArm} from './focus.js?v=live8'
-import {fit as palmPose} from './ar.js?v=live8'
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live8'
-import {start,stop,detect,resetGesture,manualGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live8'
+import {focusArm} from './focus.js?v=live8b'
+import {fit as palmPose} from './ar.js?v=live8b'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live8b'
+import {start,stop,detect,resetGesture,manualGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live8b'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -12,6 +12,7 @@ function toast(message){
  notice=setTimeout(()=>$('#toast').hidden=true,3450)
 }
 function mark(){
+ if(state.open&&!document.body.classList.contains('galaxy'))state.discTurn=state.discTilt=0
  document.body.classList.toggle('galaxy',state.open)
  for(let b of document.querySelectorAll('[aria-pressed][data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===(state.open?'open':'fist'))
 }
@@ -143,15 +144,18 @@ world.onpointerdown=e=>{
  if(down)return
  if(!controls.hidden){help.click();if(!state.open)return}
  world.setPointerCapture(e.pointerId);state.drag=true;state.kick=0
- down={id:e.pointerId,x:e.clientX,y:e.clientY,prior:e.clientX,tilt:state.elevation||0,moved:false}
+ down={id:e.pointerId,x:e.clientX,y:e.clientY,prior:e.clientX,tilt:state.open?state.discTilt:state.elevation||0,moved:false}
 }
 world.onpointermove=e=>{
  pointer={x:e.clientX,y:e.clientY}
  if(down&&down.id===e.pointerId){
  if(Math.hypot(pointer.x-down.x,pointer.y-down.y)>(e.pointerType==='touch'?12:6))down.moved=true
  if(down.moved){
-  skip();state.angle+=(pointer.x-down.prior)*7/innerWidth
-  state.elevation=Math.min(.44,Math.max(-.36,down.tilt+(pointer.y-down.y)*1.4/innerHeight))
+  skip()
+  const yaw=(pointer.x-down.prior)*7/innerWidth
+  const tilt=Math.min(.44,Math.max(-.36,down.tilt+(pointer.y-down.y)*1.4/innerHeight))
+  if(state.open){state.discTurn+=yaw*.41;state.discTilt=tilt}
+  else{state.angle+=yaw;state.elevation=tilt}
  }
  down.prior=pointer.x
  }
@@ -248,7 +252,7 @@ function frame(t){
  const dt=Math.max(0,Math.min(.15,(t-last)/1000));last=t
  let hand=null
  if(active&&!album.open){
- try{hand=detect(t,change,delta=>{if(view.hidden)state.angle+=delta*(state.ar?.72:1)},lost)}
+ try{hand=detect(t,change,delta=>{if(view.hidden&&!state.open)state.angle+=delta*(state.ar?.72:1)},lost)}
  catch(e){console.error(e);off();toast('摄像头连接已中断，请重新开启')}
  }
  if(active){
@@ -268,13 +272,14 @@ function frame(t){
  const showTracked=hand&&state.ar
  hand=hand||demoHand(t,innerWidth,innerHeight)
  const cursor=hand?.[8]||pointer
- if(cursor&&!showTracked)aim(cursor.x,cursor.y)
+ if(cursor&&!showTracked&&!state.open)aim(cursor.x,cursor.y)
  ready=tick(dt)
  if(state.ar){
-  try{focusArm(state.hand,palmPose,mirrored)}
+  try{focusArm(state.spread>.8?null:state.hand,palmPose,mirrored)}
   catch(e){console.warn(e);focusArm(null)}
  }
- paintHand(hand,hand?null:pointer,t,dt,showTracked,state.spread)
+ const quiet=state.open&&state.spread>.42
+ paintHand(quiet?null:hand,quiet||hand?null:pointer,t,dt,showTracked,state.spread)
  requestAnimationFrame(frame)
 }
 skip();fit();last=performance.now();requestAnimationFrame(frame)

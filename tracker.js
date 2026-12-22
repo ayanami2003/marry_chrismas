@@ -3,7 +3,7 @@ let detector,loading
 onmessage=async ({data:{frame,t,packed,pixels,w,h,session,warm}})=>{
  try{
   if(warm){
-   loading=Promise.all([import('./detector.js?v=live8'),import('./lib/vision_bundle.mjs')])
+   loading=Promise.all([import('./detector.js?v=live8b'),import('./lib/vision_bundle.mjs')])
    await loading
   }else if(!frame&&!pixels){
    const [{createDetector}]=await loading

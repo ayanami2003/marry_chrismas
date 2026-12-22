@@ -1,4 +1,4 @@
-import {starField} from './stars.js?v=live8'
+import {starField} from './stars.js?v=live8b'
 import {glowBlend} from './light.js'
 import * as T from './lib/three.mjs'
 import {random} from './sky.js'
@@ -108,7 +108,7 @@ export function air(scene,camera,lights){
   lights[0].intensity=1.1+illumination.ambient.value.y*1.87
   uniforms.time.value=clock;uniforms.resolution.value=res;uniforms.focus.value=depth
   const f=1-Math.exp(-dt*6)
-  uniforms.drift.value.x+=(driftX-uniforms.drift.value.x)*f
-  uniforms.drift.value.y+=(driftY-uniforms.drift.value.y)*f
+  uniforms.drift.value.x+=(driftX*(1-spread)-uniforms.drift.value.x)*f
+  uniforms.drift.value.y+=(driftY*(1-spread)-uniforms.drift.value.y)*f
  }
 }
