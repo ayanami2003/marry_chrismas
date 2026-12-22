@@ -91,12 +91,6 @@ body:has(#help[aria-expanded=true]) #status{visibility:hidden}
  linear-gradient(158deg,#041137b0 1%,#03627536 20%,transparent 39%,#07103c10 73%,#030a2699 100%)
 }
 #sky{transition:filter .55s ease}
-#skyVeil{
- position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .65s ease;
- background:radial-gradient(ellipse at 54% 55%,#09102f75 8%,#0b153ba3 47%,#02092194 100%),
- linear-gradient(160deg,#180b50b0 7%,#0c3557a8 33%,#0c133ec9 72%,#071434bf)
-}
-.ar.galaxy #skyVeil{opacity:.89}
 .galaxy:not(.ar) #sky{filter:brightness(.65)}
 @media(pointer:coarse){
  header{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}
@@ -112,3 +106,12 @@ body:has(#help[aria-expanded=true]) #status{visibility:hidden}
  .dock{bottom:max(8px,env(safe-area-inset-bottom))}
  body:not(.cinema) #status:not([hidden]){bottom:max(8px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));left:auto;transform:none}
 }
+#skyVeil{
+ position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .56s ease;
+ background:radial-gradient(ellipse at 50% 51%,#0a1236c2 0%,#05102cdd 47%,#020417f5 100%),
+ linear-gradient(153deg,#050616d5,#08132dd9 39%,#061229aa 69%,#030415e5)
+}
+body.galaxy #skyVeil{opacity:1}
+.galaxy #shading{background:linear-gradient(#02051148,transparent 13%,transparent 86%,#03051757)}
+.galaxy .brand{opacity:.7}
+body.galaxy:not(.cinema) #status:not([hidden]){background:#050d1e94;color:#d5e9ff}

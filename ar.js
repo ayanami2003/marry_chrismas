@@ -20,7 +20,8 @@ function palmFrame(p){
  }
  // A level palm supports the tree on its normal. A vertical palm keeps a gravity bias.
  const pitch=clamp(.17+normal.z*upright*.46+along.z*.18,-.27,.66)
- const roll=clamp(-normal.x*upright*.68-along.x*.29,-.58,.58)
+ const palmX=(p[9].x-p[0].x)/Math.max(1,dist(p[9],p[0]))
+ const roll=clamp(-normal.x*upright*.27-along.x*.17-palmX*.33,-.58,.58)
  const yaw=clamp(Math.atan2(across.z,Math.abs(across.x)+.22)*.89+along.x*.68,-1.04,1.04)
  return {open,pitch,roll,yaw,upright}
 }

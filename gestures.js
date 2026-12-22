@@ -17,7 +17,41 @@ export function gesture(p,world,stable){
   const gap=d(8,20)/width
   // Allow one briefly foreshortened middle finger without losing the spread.
   if(fingers[0]&&fingers[3]&&gap>(stable==='open'?1.23:1.47))return 'open'
-  if(gap<1.30||n===4)return 'palm'
+  return 'palm'
  }
  return 'wave'
+}
+
+// A fist arms a release. Its first extended frame counts even if fingers
+// are together, the classifier briefly saw a wave, or several frames dropped.
+export function gestureSequence(){
+ let stable='',pending='',since=0,armed=false,manual=false,last=0
+ function reset(keepChoice=false){
+  stable=pending='';since=last=0;armed=false
+  if(!keepChoice)manual=false
+ }
+ return {
+  get pose(){return stable},
+  get since(){return since},
+  get armed(){return armed},
+  reset,
+  tap(){manual=true;armed=false},
+  step(value,t){
+   if(t-last>180)pending=''
+   last=t
+   if(value!==pending){pending=value;since=t}
+   if(armed&&(value==='palm'||value==='open'||value==='victory')){
+    armed=false;stable=value
+    return 'release'
+   }
+   if(value===stable)return
+   const delay=value==='fist'?52:value==='victory'?110:value==='open'&&!stable?520:90
+   if(t-since<delay)return
+   stable=value
+   if(value==='fist'){armed=true;manual=false;return 'fist'}
+   if(armed)return
+   if(value==='palm'||manual&&value==='open')return
+   return value
+  }
+ }
 }

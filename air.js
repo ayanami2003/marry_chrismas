@@ -1,4 +1,4 @@
-import {starField} from './stars.js?v=live7b'
+import {starField} from './stars.js?v=live8'
 import {glowBlend} from './light.js'
 import * as T from './lib/three.mjs'
 import {random} from './sky.js'

@@ -1,9 +1,10 @@
-import {qualityController} from './quality.js?v=live7b'
+import {mountGalaxy,stellarOrbit} from './galaxy.js?v=live8'
+import {qualityController} from './quality.js?v=live8'
 import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
-import {air,illumination} from './air.js?v=live7b'
-import {createDetail} from './detail.js?v=live7b'
-import {attachAR,fit} from './ar.js?v=live7b'
+import {air,illumination} from './air.js?v=live8'
+import {createDetail} from './detail.js?v=live8'
+import {attachAR,fit} from './ar.js?v=live8'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js?v=live6'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -13,7 +14,8 @@ const rig=new T.Group(),tree=new T.Group()
 scene.add(rig);rig.add(tree)
 const pose=attachAR(scene,rig)
 export const state={ar:false,hand:null,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
-const uniforms={...illumination,aperture:{value:1},intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
+const uniforms={...illumination,disc:{value:new T.Matrix4()},pixels:{value:1},aperture:{value:1},intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
+const galaxy=mountGalaxy(scene,camera,uniforms)
 let width,height,scale,clock=0,baseY
 const quality=qualityController()
 function updateSize(){
@@ -35,11 +37,11 @@ export function resize(){
 const vtx=`
 attribute vec3 tint,farPos;attribute vec4 opt;
 uniform float time,unit,spread,burst,intro,isHalo,aperture;
-uniform vec3 hand;
+uniform vec3 hand;uniform mat4 disc;uniform float pixels;
 varying vec3 c;varying float kind,opacity;
 void main(){
  vec3 p=position;
- float phase=opt.z,s=spread;vec3 hue=tint;
+ float expand=0.;float phase=opt.z,s=spread;vec3 hue=tint;
  kind=opt.y;
  float flicker=sin(time*2.+phase*78.)*sin(time*3.1+phase*11.);
  float a=opt.w*(.91+.18*flicker);
@@ -84,34 +86,29 @@ void main(){
    }
    if(a<.001){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
    if(s>.0001){
-    // Each particle follows its own spiral out and back. The angular offset
-    // is periodic so the path stays continuous even after a long session.
-    float f=smoothstep(0.,1.,(s-.19*phase)/.81);
-    float rim=length(farPos.xz);
-    float th=(1.-phase*.52)*sin(f*3.14159)*2.65+.24*f*sin(time*.43+rim*.38);
-    vec3 orbit=farPos;
-    orbit.xz*=aperture*(1.+.024*cos(time*1.4-rim*1.85+phase));
-    orbit.y+=.28*sin(time*.66+rim*1.74+phase*.4);
-    p=mix(p,orbit,f);
+    float f=smoothstep(0.,1.,(s-.16*phase)/.84);
+    expand=f;
+    float th=(1.-phase*.6)*sin(f*3.14159)*2.3;
     p.xz=mat2(cos(th),sin(th),-sin(th),cos(th))*p.xz;
-    p.y+=f*.11*sin(phase*22.+time*.89);
-    vec3 starlight=mix(vec3(1.,.69,.26),vec3(.52,.88,1.),smoothstep(.48,2.55,rim));
-    starlight=mix(starlight,vec3(.47,.45,1.),smoothstep(2.9,5.3,rim));
-    starlight=mix(starlight,vec3(1.,.83,.53),step(.88,phase)*.84);
+    float rim=length(farPos.xz);
+    vec3 starlight=mix(vec3(1.,.62,.26),vec3(.49,.78,1.),smoothstep(.12,1.68,rim));
+    starlight=mix(starlight,vec3(.43,.4,.92),smoothstep(2.45,5.7,rim));
+    if(phase>.945)starlight=mix(starlight,vec3(1.,.76,.48),.77);
     hue=mix(hue,starlight,f);
-    if(kind==0.){
-     a*=1.+f*(.63+flicker*.59);
-     sz*=1.+f*(.37+1.6*pow(phase,12.));
-    }
-    if(kind==1.||kind==2.)sz*=1.+f*.24;
-    if(kind==3.){sz*=1.+f*1.35;a*=1.+f*.64;}
-    float shade=mix(.48,.93,smoothstep(.38,3.45,rim));
-    a*=mix(1.,shade*min(1.,aperture),f)*(1.+sin(f*3.14159)*.44);
-    if(f>.7&&kind==0.&&phase>.966)kind=2.;
+    float alpha=(.26+.36*phase+.16*flicker)*(.57+.43*smoothstep(.0,.65,rim));
+    if(kind==3.)alpha=.11;
+    a=mix(a,alpha,f)*(1.+sin(f*3.14159)*.65);
+    if(f>.61&&kind==0.&&phase>.98)kind=2.;
    }
    if(burst<4.)p.y+=.055*sin(burst*7.-length(p)*2.)*exp(-burst*1.5);
  }
  vec4 mv=modelViewMatrix*vec4(p,1.);
+ if(expand>0.){
+  vec3 orbit=farPos;
+  float th=sin(3.14159*expand)*(phase-.5)*2.85;
+  orbit.xz=mat2(cos(th),sin(th),-sin(th),cos(th))*orbit.xz;
+  mv=mix(mv,disc*vec4(orbit,1.),expand);
+ }
  float dist=length(mv.xy-hand.xy);
  float near=exp(-dist*dist*2.)*hand.z;
  mv.xy+=near*.17*(hand.xy-mv.xy);
@@ -125,7 +122,15 @@ void main(){
  c=hue+vec3(.55,.25,.05)*near;
  opacity=a*(1.+near)*clamp(z*z,.3,1.6);
  if(kind==2.)sz*=.8+.5*flicker;
- gl_PointSize=max(1.,sz*unit*z);
+ float diameter=sz*unit;
+ if(expand>0.){
+  float size=.0011+.0026*phase*phase;
+  if(kind==2.)size=.008+.008*phase;
+  if(kind==1.||kind==8.)size=.006+.004*phase;
+  if(kind==3.)size=.047;
+  diameter=mix(diameter,size*pixels,expand);
+ }
+ gl_PointSize=max(1.,diameter*z);
 }`
 const frag=`
 varying vec3 c;varying float kind,opacity;
@@ -145,12 +150,8 @@ const gold=[1,.57,.15],cream=[1,.83,.46],white=[1,.96,.83],red=[1,.045,.015],blu
 class Dust{
  p=[];f=[];c=[];o=[];
  add(x,y,z,c,size,kind,brightness,far,progress){
- const d=r()**.72*5.24
- const arm=Math.floor(r()*3)*tau/3
- const t=arm+d*.91+(rand()+rand())*(.27+1.1/(d+.7))
  this.p.push(x,y,z);this.c.push(...c);this.o.push(size,kind,progress??r(),brightness)
- const loft=rand()*(.28+.098*d)+(r()<.11?rand()*3.3:0)
- this.f.push(...(far||[cos(t)*d,loft+.17*sin(t*2.+d),sin(t)*d]))
+ this.f.push(...(far||stellarOrbit()))
  }
  draw(parent,normal=false){
  const geo=new T.BufferGeometry()
@@ -454,20 +455,20 @@ export function tick(dt){
  plane.material.opacity=.62*Math.sin(Math.PI*progress)*(1-progress)*(1-state.spread)
  })
  const u=uniforms
- state.spread+=((state.open?1:0)-state.spread)*(1-Math.exp(-dt*(state.open?3.65:4.24)))
+ state.spread+=((state.open?1:0)-state.spread)*(1-Math.exp(-dt*(state.open?4.1:3.85)))
  let s=state.spread
  u.spread.value=s;u.time.value=clock;u.burst.value+=dt;u.hand.value.z*=Math.exp(-dt*8)
- if(!state.drag)state.angle+=dt*(state.kick+(state.hand?.13:.28)+.19*s)
+ if(!state.drag)state.angle+=dt*(state.kick+(state.hand?.13:.25)+.096*s)
  state.kick*=Math.exp(-dt*1.25);tree.rotation.y=state.angle
  tree.rotation.x=(state.elevation||0)+smooth(s)*.64
  tree.rotation.z=smooth(s)*(-.24+.09*sin(clock*.42))
  foliage.visible=s<.39&&t>1.55
- aurora.visible=!state.ar||s<.97
+ aurora.visible=s<.97
  const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
  updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z,s)
  const onPalm=state.ar&&fit.seen
- let radius=Math.min(1.07,width/(8.7*worldScale*height*.1))
+ let radius=1
  if(onPalm&&state.hand){
   const p=state.hand
   const span=(i,j)=>Math.hypot(p[i].X-p[j].X,p[i].Y-p[j].Y,p[i].Z-p[j].Z)
@@ -475,6 +476,8 @@ export function tick(dt){
   radius*=.79+.27*smooth((gap-1.1)/1.63)
  }
  u.aperture.value+=(Math.max(.59,radius)-u.aperture.value)*(1-Math.exp(-dt*8))
+ u.pixels.value=renderer.domElement.height*Math.pow(Math.min(2.25,Math.max(1,width/height)),.8)
+ galaxy(state,fit,width,height,dt)
  const unfurl=onPalm?fit.unfold:1
  if(onPalm&&t>11.75){
   u.intro.value=1.55+unfurl*10.4
@@ -486,7 +489,7 @@ export function tick(dt){
  sparks.visible=state.ar&&u.intro.value>9&&s<.97
  baseDust.visible=s<.94&&u.intro.value>9.25
  fireworks.visible=u.burst.value<1.82
- blizzard.visible=!state.ar
+ blizzard.visible=!state.ar&&s<.97
  trunk.visible=u.intro.value>8.1&&s<.09
  ribbon.material.opacity=smooth(unfurl*3)*(1-smooth(s*3))*smooth(flight*5)*(.88+.11*sin(clock*2))
  ribbon.visible=s<.34

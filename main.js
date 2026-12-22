@@ -1,7 +1,7 @@
-import {focusArm} from './focus.js?v=live7b'
-import {fit as palmPose} from './ar.js?v=live7b'
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live7b'
-import {start,stop,detect,resetGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live7b'
+import {focusArm} from './focus.js?v=live8'
+import {fit as palmPose} from './ar.js?v=live8'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live8'
+import {start,stop,detect,resetGesture,manualGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live8'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -24,8 +24,8 @@ function focusPhoto(i,gesture){
 view.onclick=closePhoto
 function change(mode,point){
  const live=!!point
- const scatter=mode==='open'||mode==='victory'
- const gather=mode==='fist'||mode==='palm'
+ const scatter=mode==='open'||mode==='victory'||mode==='release'
+ const gather=mode==='fist'
  if(live&&mode==='wave'){
   if(zoomed)closePhoto()
   return
@@ -34,7 +34,9 @@ function change(mode,point){
  if(!live)preview(mode)
  if(mode!=='pinch'&&zoomed)closePhoto()
  if(gather||scatter){
-  state.open=scatter;state.kick=0;mark()
+  if(!live&&active)manualGesture()
+  if(scatter&&!state.open)wish()
+  state.open=scatter;state.kick=scatter?.42:0;mark()
  }else if(mode==='wave'&&!live)state.kick=5.4
  else if(mode==='pinch'){
  if(photos.length)focusPhoto(closest(point?.x??innerWidth/2,point?.y??innerHeight/2),live)
@@ -44,7 +46,6 @@ function change(mode,point){
 for(let el of document.querySelectorAll('[data-mode]'))el.onclick=()=>change(el.dataset.mode)
 function lost(){
  state.hand=null
- if(state.ar&&state.open){state.open=false;mark()}
  status.textContent='请在镜头前举起一只手'
  if(zoomed)closePhoto()
 }
@@ -88,7 +89,14 @@ async function enable(automatic=false,facing){
  return false
  }
 }
-status.onclick=()=>{if(tracking().includes('重试'))retryModel()}
+function toggleGalaxy(){
+ if(active)manualGesture()
+ skip()
+ state.open=!state.open
+ if(state.open)wish()
+ mark()
+}
+status.onclick=()=>{if(tracking().includes('重试'))retryModel();else toggleGalaxy()}
 camera.onclick=()=>enable()
 $('#flip').onclick=async()=>{
  const old=mirrored?'user':'environment'
@@ -133,14 +141,14 @@ window.addEventListener('online',()=>{
 $('#replay').onclick=()=>{preview('');state.elevation=0;replay();mark()}
 world.onpointerdown=e=>{
  if(down)return
- if(!controls.hidden){help.click();return}
+ if(!controls.hidden){help.click();if(!state.open)return}
  world.setPointerCapture(e.pointerId);state.drag=true;state.kick=0
  down={id:e.pointerId,x:e.clientX,y:e.clientY,prior:e.clientX,tilt:state.elevation||0,moved:false}
 }
 world.onpointermove=e=>{
  pointer={x:e.clientX,y:e.clientY}
  if(down&&down.id===e.pointerId){
- if(Math.hypot(pointer.x-down.x,pointer.y-down.y)>6)down.moved=true
+ if(Math.hypot(pointer.x-down.x,pointer.y-down.y)>(e.pointerType==='touch'?12:6))down.moved=true
  if(down.moved){
   skip();state.angle+=(pointer.x-down.prior)*7/innerWidth
   state.elevation=Math.min(.44,Math.max(-.36,down.tilt+(pointer.y-down.y)*1.4/innerHeight))
@@ -154,7 +162,7 @@ world.onpointerup=e=>{
  let photo=closest(e.clientX,e.clientY,Math.min(innerWidth*.09,innerHeight*.052))
  if(photo>=0)focusPhoto(photo,false)
  else if(!ready)skip()
- else {state.open=!state.open;mark()}
+ else toggleGalaxy()
  }
  down=null;state.drag=false;if(e.pointerType!=='mouse')pointer=null
 }
@@ -221,7 +229,7 @@ window.addEventListener('keydown',e=>{
  if(!view.hidden&&['Enter',' '].includes(e.key)){e.preventDefault();closePhoto();return}
  if(album.open||!view.hidden)return
  if(e.key.toLowerCase()==='h')document.body.classList.toggle('cinema')
- if(e.code==='Space'&&e.target===document.body){e.preventDefault();skip();state.open=!state.open;mark()}
+ if(e.code==='Space'&&e.target===document.body){e.preventDefault();toggleGalaxy()}
 })
 function fit(){resize();sizeCanvas()}
 let pending
@@ -245,8 +253,8 @@ function frame(t){
  }
  if(active){
   const pose=tracking()
-  const msg=!hand?pose:pose==='捏合'?(photos.length?'捏合 · 聚焦':'捏合 · 许愿')
-   :state.open?'星河 · 握拳聚合':state.ar?'掌上跟随 · 张手散开':'张手散开 · 握拳聚合'
+  const msg=state.open?'轻点屏幕 · 聚回掌心':!hand?pose:pose==='已蓄光'?'松开手掌 · 绽放星河':pose==='捏合'?(photos.length?'捏合 · 聚焦':'捏合 · 许愿')
+   :'握拳蓄光 · 松手绽放'
   if(status.textContent!==msg)status.textContent=msg
   status.classList.toggle('locked',!!hand)
  }

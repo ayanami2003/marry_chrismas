@@ -1,5 +1,6 @@
-import {gesture} from './gestures.js?v=live7b'
-import {createDetector,prepare,progress} from './detector.js?v=live7b'
+import {gesture,gestureSequence} from './gestures.js?v=live8'
+import {createDetector,prepare,progress} from './detector.js?v=live8'
+const sequence=gestureSequence()
 const video=document.querySelector('video')
 const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
 const apple=/Apple/.test(navigator.vendor)||/iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -13,10 +14,11 @@ export function tracking(){
  }
  if(!frameCount)return '正在读取镜头'
  if(!hand)return '等待手掌'
- return ({open:'张掌',palm:'并指',pinch:'捏合',wave:'转动',fist:'握拳',victory:'比 V'})[stable]||'跟随中'
+ if(sequence.armed)return '已蓄光'
+ return ({open:'张掌',palm:'并指',pinch:'捏合',wave:'转动',fist:'握拳',victory:'比 V'})[sequence.pose]||'跟随中'
 }
 let stream,session=0,worker,local,ready=false,pendingFrame=false,result,fail,initializing
-let hand,target,integrated=0,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,previousX
+let hand,target,integrated=0,lostAt=0,lastTime=0,lastFrame=-1,previousX
 async function fallback(token,standard=false){
  if(token!==session)return
  const request=++job
@@ -32,9 +34,7 @@ async function fallback(token,standard=false){
 async function setup(token){
  try{
  if(!window.Worker||!window.OffscreenCanvas||(!apple&&!window.createImageBitmap))throw Error('fallback')
- const packed=await prepare()
- if(token!==session)return
- const w=worker=new Worker(new URL('./tracker.js?v=live7b',import.meta.url))
+ const w=worker=new Worker(new URL('./tracker.js?v=live8',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(session)
@@ -48,7 +48,10 @@ async function setup(token){
   if(data.session!==session)return
   result=data;pendingFrame=false;frameCount++
  }
- initializing=setTimeout(()=>retry('timeout'),packed?3800:45000)
+ w.postMessage({warm:true})
+ const packed=await prepare()
+ if(token!==session||worker!==w)return
+ initializing=setTimeout(()=>retry('timeout'),packed?5000:45000)
  w.postMessage({packed})
  }catch{fallback(token)}
 }
@@ -88,7 +91,7 @@ export function stop(switching=false){
  if(!switching||!ready){
   worker?.terminate();worker=null;local?.close();local=null;ready=false
  }
- pendingFrame=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;integrated=0;lastFrame=-1
+ pendingFrame=false;result=hand=target=fail=null;sequence.reset();previousX=undefined;integrated=0;lastFrame=-1
 }
 export function retryModel(){
  if(!stream)return
@@ -136,19 +139,19 @@ function send(t){
  }).catch(()=>fallback(token))
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-export function resetGesture(){stable=pending='';since=0}
+export function resetGesture(){sequence.reset()}
+export function manualGesture(){sequence.tap()}
 export function detect(t,change,pan,missing){
  if(!stream?.active)throw Error('camera ended')
  send(t)
  if(result){
   const {points,world,t:timestamp}=result;result=null
   if(points){
-   if(t-lostAt>180)pending=''
    lostAt=t
    const w=innerWidth,h=innerHeight,ratio=w/h
    const sx=w,sy=h
    const center=(points[9].x+points[0].x)*.5
-   const value=gesture(points.map(p=>({x:p.x*ratio,y:p.y})),world,stable)
+   const value=gesture(points.map(p=>({x:p.x*ratio,y:p.y})),world,sequence.pose)
    if(previousX!==undefined){
     const delta=(previousX-center)*(mirrored?1:-1)
     if(Math.abs(delta)>.003&&Math.abs(delta)<.18&&value!=='pinch')pan(delta*3.3)
@@ -171,13 +174,11 @@ export function detect(t,change,pan,missing){
     }
    }
    next.time=timestamp;target=next
-   if(value!==pending){pending=value;since=timestamp}
-   // Give the first palm time to settle under the tree before it opens.
-   const hold=!stable&&value==='open'?540:value==='victory'?145:90
-   if(value!==stable&&timestamp-since>=hold){stable=value;change(value,target[8])}
+   const action=sequence.step(value,timestamp)
+   if(action)change(action,target[8])
   }
  }
- if(target&&t-lostAt>360){target=hand=null;previousX=undefined;stable=pending='';missing()}
+ if(target&&t-lostAt>360){target=hand=null;previousX=undefined;sequence.reset(true);missing()}
  if(!target)return null
  if(!hand)hand=target.map(v=>({...v}))
  const step=Math.max(.002,Math.min(.064,(t-integrated)/1000))
@@ -250,6 +251,7 @@ function flare(rgb){
 }
 const cool=flare('113,218,255'),warm=flare('255,190,66')
 export function paintHand(p,mouse,t,dt,real,spread=0){
+ const {pose:stable,since,armed}=sequence
  if(!p&&!mouse&&!dirty)return
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.save();ctx.lineJoin=ctx.lineCap='round'
@@ -260,6 +262,18 @@ export function paintHand(p,mouse,t,dt,real,spread=0){
   ctx.shadowBlur=0
   const base=Math.max(12,Math.min(23,dist(p[5],p[17])*.17))
   const tile=spread>.42?cool:warm
+  if(armed){
+   const x=p[0].x*.4+p[9].x*.6,y=p[0].y*.4+p[9].y*.6
+   const radius=base*(2.9+.19*Math.sin(t*.006))
+   ctx.save();ctx.translate(x,y);ctx.scale(1,.47)
+   ctx.lineWidth=1.4;ctx.strokeStyle='#ffdf86ce'
+   ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke()
+   for(let j=0;j<7;j++){
+    const a=t*.003+j*Math.PI*2/7,r=j%3===0?base:base*.55
+    ctx.drawImage(warm,Math.cos(a)*radius-r,Math.sin(a)*radius-2*r,2*r,4*r)
+   }
+   ctx.restore()
+  }
   const fingers=stable==='fist'?[]:stable==='victory'?[8,12]:[4,8,12,16,20]
   for(const i of fingers){
    const {x,y}=p[i]

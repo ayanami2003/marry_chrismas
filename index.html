@@ -9,12 +9,12 @@
 <link rel="icon" href="lib/noel.svg">
 <link rel="apple-touch-icon" href="lib/noel.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=live7b">
+<link rel="stylesheet" href="style.css?v=live8">
 <script type="module" async>
-import {prepare} from './detector.js?v=live7b'
+import {prepare} from './detector.js?v=live8'
 if(navigator.mediaDevices?.getUserMedia)prepare()
 </script>
-<link rel="modulepreload" href="lib/vision_bundle.mjs">
+<link rel="preload" as="script" href="lib/wasm/vision_wasm_internal.js">
 <link rel="modulepreload" href="lib/three.mjs">
 </head>
 <body>
@@ -62,5 +62,5 @@ if(navigator.mediaDevices?.getUserMedia)prepare()
 <div id="focus" hidden tabindex="0" role="button" aria-label="收起照片"><img alt="圣诞相片"><span>松开手指或轻点收起</span></div>
 
 </main>
-<script type="module" src="main.js?v=live7b"></script>
+<script type="module" src="main.js?v=live8"></script>
 </body></html>
