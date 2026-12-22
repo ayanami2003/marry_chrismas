@@ -159,7 +159,7 @@ export function detect(t,change,pan,missing){
   if(points){
    lostAt=t
    const w=innerWidth,h=innerHeight,ratio=w/h
-     const sx=w,sy=h
+   const sx=w,sy=h
    const center=(points[9].x+points[0].x)*.5
    const value=gesture(points.map(p=>({x:p.x*ratio,y:p.y})),world)
    if(previousX!==undefined){
@@ -245,20 +245,50 @@ function trail(i,point,dt){
  }
  ctx.globalAlpha=1
 }
-export function paintHand(p,mouse,t,dt,real){
+// Two reusable optical flares keep the live overlay small and avoid
+// blurring every fingertip on the full-size transparent canvas.
+function flare(rgb){
+ const tile=document.createElement('canvas');tile.width=tile.height=96
+ const brush=tile.getContext('2d')
+ const glow=brush.createRadialGradient(48,48,0,48,48,48)
+ for(const [pos,alpha] of [[0,1],[.1,.87],[.28,.27],[.65,.08],[1,0]])glow.addColorStop(pos,'rgba('+rgb+','+alpha+')')
+ brush.fillStyle=glow;brush.fillRect(0,0,96,96)
+ brush.fillStyle='#fff8e6';brush.beginPath()
+ for(let j=0;j<8;j++){
+  const a=j*Math.PI*.25,r=j%2?3:22
+  brush.lineTo(48+r*Math.cos(a),48+r*Math.sin(a))
+ }
+ brush.fill()
+ return tile
+}
+const cool=flare('113,218,255'),warm=flare('255,190,66')
+export function paintHand(p,mouse,t,dt,real,spread=0){
  if(!p&&!mouse&&!dirty)return
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.save();ctx.lineJoin=ctx.lineCap='round'
  ctx.shadowColor='#1aefff';ctx.shadowBlur=10
  trail(0,mouse,dt)
- for(let j=1;j<6;j++)trail(j,real&&j!==2?null:p?.[4*j],dt)
+ for(let j=1;j<6;j++)trail(j,real&&(j!==2||stable==='fist')?null:p?.[4*j],dt)
  if(p&&real){
-  ctx.shadowColor='#ffc677';ctx.shadowBlur=9
-  for(const i of [4,8,12,16,20]){
+  ctx.shadowBlur=0
+  const base=Math.max(12,Math.min(23,dist(p[5],p[17])*.17))
+  const tile=spread>.42?cool:warm
+  const fingers=stable==='fist'?[]:stable==='victory'?[8,12]:[4,8,12,16,20]
+  for(const i of fingers){
    const {x,y}=p[i]
-   dot(x,y,i===8?3:1.75,'#fff1ae')
-   ctx.strokeStyle='#ffe6a78c';ctx.lineWidth=1
-   ctx.beginPath();ctx.arc(x,y,i===8?7:5,0,Math.PI*2);ctx.stroke()
+   const size=base*(i===8?1.25:.88)*(.94+.15*Math.sin(t*.005+i))
+   ctx.drawImage(tile,x-size,y-size,2*size,2*size)
+   if(i===8||stable==='pinch'&&i===4){
+    ctx.strokeStyle=spread>.42?'#bffcffb3':'#ffe6a79e';ctx.lineWidth=1
+    ctx.beginPath();ctx.arc(x,y,size*.41,0,Math.PI*2);ctx.stroke()
+   }
+  }
+  if(stable==='pinch'){
+   const x=(p[4].x+p[8].x)*.5,y=(p[4].y+p[8].y)*.5
+   const u=((t-since)%720)/720
+   ctx.globalAlpha=1-u;ctx.strokeStyle='#ffedbe'
+   ctx.beginPath();ctx.arc(x,y,base*(.5+u*1.9),0,Math.PI*2);ctx.stroke()
+   ctx.globalAlpha=1
   }
  }
  if(p&&!real){

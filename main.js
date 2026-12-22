@@ -228,7 +228,7 @@ function frame(t){
   try{focusArm(state.hand,palmPose,mirrored)}
   catch(e){console.warn(e);focusArm(null)}
  }
- paintHand(hand,hand?null:pointer,t,dt,showTracked)
+ paintHand(hand,hand?null:pointer,t,dt,showTracked,state.spread)
  requestAnimationFrame(frame)
 }
 skip();fit();last=performance.now();requestAnimationFrame(frame)
