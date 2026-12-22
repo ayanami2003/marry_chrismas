@@ -208,7 +208,8 @@ function frame(t){
  }
  if(active){
   const pose=tracking()
-  const msg=!hand||pose==='捏合'?pose:state.open?'星河 · 收拢聚树':'掌上跟随 · 张手散开'
+  const msg=!hand?pose:pose==='捏合'?(photos.length?'捏合 · 聚焦':'捏合 · 许愿')
+   :state.open?'星河 · 握拳聚合':state.ar?'掌上跟随 · 张手散开':'张手散开 · 握拳聚合'
   if(status.textContent!==msg)status.textContent=msg
   status.classList.toggle('locked',!!hand)
  }
