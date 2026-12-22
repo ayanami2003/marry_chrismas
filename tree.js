@@ -13,7 +13,7 @@ const rig=new T.Group(),tree=new T.Group()
 scene.add(rig);rig.add(tree)
 const pose=attachAR(scene,rig)
 export const state={ar:false,hand:null,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
-const uniforms={...illumination,intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
+const uniforms={...illumination,aperture:{value:1},intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
 let width,height,scale,clock=0,baseY
 const quality=qualityController()
 function updateSize(){
@@ -34,7 +34,7 @@ export function resize(){
 }
 const vtx=`
 attribute vec3 tint,farPos;attribute vec4 opt;
-uniform float time,unit,spread,burst,intro,isHalo;
+uniform float time,unit,spread,burst,intro,isHalo,aperture;
 uniform vec3 hand;
 varying vec3 c;varying float kind,opacity;
 void main(){
@@ -89,7 +89,10 @@ void main(){
     float f=smoothstep(0.,1.,(s-.19*phase)/.81);
     float rim=length(farPos.xz);
     float th=(1.-phase*.52)*sin(f*3.14159)*2.65+.24*f*sin(time*.43+rim*.38);
-    p=mix(p,farPos,f);
+    vec3 orbit=farPos;
+    orbit.xz*=aperture*(1.+.024*cos(time*1.4-rim*1.85+phase));
+    orbit.y+=.28*sin(time*.66+rim*1.74+phase*.4);
+    p=mix(p,orbit,f);
     p.xz=mat2(cos(th),sin(th),-sin(th),cos(th))*p.xz;
     p.y+=f*.11*sin(phase*22.+time*.89);
     vec3 starlight=mix(vec3(1.,.69,.26),vec3(.52,.88,1.),smoothstep(.48,2.55,rim));
@@ -97,12 +100,14 @@ void main(){
     starlight=mix(starlight,vec3(1.,.83,.53),step(.88,phase)*.84);
     hue=mix(hue,starlight,f);
     if(kind==0.){
-     a*=1.+f*(1.05+flicker*.74);
+     a*=1.+f*(.63+flicker*.59);
      sz*=1.+f*(.37+1.6*pow(phase,12.));
     }
-    if(kind==1.||kind==2.)sz*=1.+f*.3;
-    if(kind==3.){sz*=1.+f*.87;a*=1.+f*.14;}
-    a*=1.+sin(f*3.14159)*.51;
+    if(kind==1.||kind==2.)sz*=1.+f*.24;
+    if(kind==3.){sz*=1.+f*1.35;a*=1.+f*.64;}
+    float shade=mix(.48,.93,smoothstep(.38,3.45,rim));
+    a*=mix(1.,shade*min(1.,aperture),f)*(1.+sin(f*3.14159)*.44);
+    if(f>.7&&kind==0.&&phase>.966)kind=2.;
    }
    if(burst<4.)p.y+=.055*sin(burst*7.-length(p)*2.)*exp(-burst*1.5);
  }
@@ -442,6 +447,14 @@ export function tick(dt){
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
  updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z,s)
  const onPalm=state.ar&&fit.seen
+ let radius=Math.min(1.07,width/(8.7*worldScale*height*.1))
+ if(onPalm&&state.hand){
+  const p=state.hand
+  const span=(i,j)=>Math.hypot(p[i].X-p[j].X,p[i].Y-p[j].Y,p[i].Z-p[j].Z)
+  const gap=span(8,20)/Math.max(.001,span(5,17))
+  radius*=.79+.27*smooth((gap-1.1)/1.63)
+ }
+ u.aperture.value+=(Math.max(.59,radius)-u.aperture.value)*(1-Math.exp(-dt*8))
  const unfurl=onPalm?fit.unfold:1
  if(onPalm&&t>11.75){
   u.intro.value=1.55+unfurl*10.4
