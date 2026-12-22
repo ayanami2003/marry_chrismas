@@ -54,6 +54,7 @@ function syncInfo(){
  const line=state.ar?'3D '+world.width+' × '+world.height:world.dataset.detail?'树 '+world.dataset.detail:''
  $('#resolution').textContent=line+(active?'  ·  镜头 '+video.videoWidth+' × '+video.videoHeight:'')
 }
+world.addEventListener('qualitychange',syncInfo)
 function mode(ar){
  resetGesture();state.ar=ar;state.hand=null;state.open=false;state.kick=0;mark()
  document.body.classList.toggle('ar',ar)

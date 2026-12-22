@@ -19,12 +19,12 @@ export function createDetail(renderer,scene,camera,rig,unit){
    void main(){
     vec2 diff=fwidth(v);
     vec4 c=vec4(0.);
-    for(int i=0;i<4;i++)for(int j=0;j<4;j++){
-     vec2 offset=(vec2(float(i),float(j))-1.5)*.25;
+    for(int i=0;i<2;i++)for(int j=0;j<2;j++){
+     vec2 offset=(vec2(float(i),float(j))-.5)*.5;
      c+=texture2D(layer,v+diff*offset);
     }
     float fade=smoothstep(0.,.052,min(v.x,1.-v.x))*smoothstep(0.,.045,min(v.y,1.-v.y));
-    gl_FragColor=c*(fade/16.);
+    gl_FragColor=c*(fade/4.);
    }`
  })
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),shader)

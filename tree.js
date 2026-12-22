@@ -1,7 +1,8 @@
+import {qualityController} from './quality.js?v=live7'
 import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
 import {air,illumination} from './air.js?v=live7'
-import {createDetail} from './detail.js?v=live6'
+import {createDetail} from './detail.js?v=live7'
 import {attachAR,fit} from './ar.js?v=live7'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js?v=live6'
@@ -14,12 +15,15 @@ const pose=attachAR(scene,rig)
 export const state={ar:false,hand:null,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
 const uniforms={...illumination,intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
 let width,height,scale,clock=0,baseY
-const qualityMax=()=>Math.min(Math.max(devicePixelRatio,4096/Math.max(width,height),Math.sqrt(8847360/(width*height))),renderer.capabilities.maxTextureSize/Math.max(width,height))
+const quality=qualityController()
 function updateSize(){
- const dpr=Math.min(qualityMax(),4096/Math.max(width,height),Math.sqrt(10500000/(width*height)))
+ const length=Math.max(width,height)
+ const cap=Math.min(renderer.capabilities.maxTextureSize,4096)
+ const desired=Math.max(quality.target/length,Math.min(devicePixelRatio,2))
+ const dpr=Math.min(desired,cap/length,Math.sqrt(10500000/(width*height)))
  renderer.setPixelRatio(dpr);renderer.setSize(width,height,false)
+ renderer.domElement.dispatchEvent(new Event('qualitychange'))
 }
-
 export function resize(){
  width=innerWidth;height=innerHeight;let ratio=width/height,small=ratio<=1||width<=790,phone=small&&ratio<1.1
  scale=phone?Math.min(.87,ratio*1.94):1
@@ -409,6 +413,7 @@ const greeting=document.querySelector('.greeting')
 export function skip(){elapsed=15}
 export function replay(){elapsed=0;state.open=false;state.spread=0;state.angle=0;state.kick=0;uniforms.burst.value=99}
 export function tick(dt){
+ if(quality.sample(dt))updateSize()
  clock+=dt;elapsed+=dt
  const t=elapsed,flight=clamp((t-1.55)/6.55)
  uniforms.intro.value=t
