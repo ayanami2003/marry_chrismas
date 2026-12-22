@@ -1,5 +1,5 @@
-import {createDetail} from './detail.js?v=palm4'
-import {attachAR,fit} from './ar.js?v=palm4'
+import {createDetail} from './detail.js?v=visible5'
+import {attachAR,fit} from './ar.js?v=visible5'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -435,7 +435,6 @@ export function tick(dt){
  p.visible=u.intro.value>9.8&&(p.position.x*(-sin(state.angle))+p.position.z*cos(state.angle)>-.26||s>.4)
  p.scale.setScalar(.59+.34*s)
  })
- if(!rig.visible){renderer.render(scene,camera);return elapsed>=11.75}
  if(!highRes||!drawDetail(width,height,worldScale,s>.005||state.open)){
    highRes=false;camera.layers.enableAll();renderer.render(scene,camera)
  }

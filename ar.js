@@ -5,7 +5,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 const offset=new T.Vector3(),axis=new T.Vector3(0,1,0),dummy=new T.Object3D()
 export const fit={x:0,y:0,size:0,roll:0,pitch:0,yaw:0,span:1,unfold:0,seen:false}
 const cameraZ=5/Math.tan(17.5*Math.PI/180)
-let acquired=false,velocity=0,tilt=0,tiltSpeed=0,follow=0,actualDepth=0
+let acquired=false,velocity=0,tilt=0,tiltSpeed=0,follow=0,actualDepth=0,missing=0,closedTime=0
 function palmFrame(p){
  const v=p.map(a=>new T.Vector3(a.X,a.Y,a.Z))
  const along=v[9].clone().sub(v[0]).normalize(),across=v[5].clone().sub(v[17]).normalize()
@@ -29,24 +29,35 @@ export function attachAR(scene,rig){
  mask.renderOrder=-50;mask.frustumCulled=false;scene.add(mask)
  return function pose(ar,p,dt,w,h,baseScale,baseY,closed){
   mask.count=0;mask.visible=false
+  rig.visible=true
   if(!ar){
+   missing=closedTime=0
    acquired=false;fit.seen=false;fit.unfold=0;follow=0;actualDepth=0;velocity=tilt=tiltSpeed=0
    rig.visible=true;rig.position.set(0,baseY,0);rig.rotation.set(0,0,0);rig.scale.setScalar(baseScale)
    return baseScale
   }
   const step=Math.min(.05,dt),f=1-Math.exp(-step*16)
+  const restScale=baseScale*.86
+  const restSize=h*restScale*.1,restX=w*.5,restY=h*.49+restSize*2.68
+  if(!acquired){
+   Object.assign(fit,{x:restX,y:restY,span:restSize/.352,size:restSize,unfold:1,roll:0,pitch:0,yaw:0})
+   if(!p){
+    rig.position.set(0,.1,0);rig.rotation.set(0,0,0);rig.scale.setScalar(restScale)
+    return restScale
+   }
+  }
   if(p){
+   missing=0
    const frame=palmFrame(p)
    const span=clamp(.46*dist(p[5],p[17])+.32*dist(p[0],p[9])+.22*dist(p[0],p[5]),h*.038,h*.58)
    const x=.38*p[0].x+.23*p[5].x+.18*p[17].x+.21*p[9].x
    const y=.38*p[0].y+.23*p[5].y+.18*p[17].y+.21*p[9].y
-   const growth=closed&&frame.open<.55?0:smooth(frame.open,.08,.89)
-   if(!acquired){
-    Object.assign(fit,{x,y,span,yaw:frame.yaw,pitch:frame.pitch,roll:frame.roll})
-    acquired=fit.seen=true;velocity=tilt=tiltSpeed=0
-   }
+   closedTime=closed&&frame.open<.35?closedTime+step:0
+   const growth=closedTime>.19?0:.85+.15*smooth(frame.open,.14,.85)
+   if(!acquired){acquired=fit.seen=true;velocity=tilt=tiltSpeed=0}
+   follow+=(1-follow)*(1-Math.exp(-step*9))
    const dx=x-fit.x
-   const snap=1-Math.exp(-step*clamp(37+Math.abs(dx)*.85,37,130))
+   const snap=1-Math.exp(-step*(follow<.94?10:clamp(37+Math.abs(dx)*.85,37,130)))
    fit.x+=dx*snap;fit.y+=(y-fit.y)*snap
    fit.span+=(span-fit.span)*f
    fit.unfold+=(growth-fit.unfold)*(1-Math.exp(-step*(growth>fit.unfold?8:13)))
@@ -57,26 +68,28 @@ export function attachAR(scene,rig){
    fit.pitch+=(frame.pitch-fit.pitch)*f
    fit.roll+=(frame.roll+tilt-fit.roll)*f
    fit.yaw+=(frame.yaw-fit.yaw)*f
-   follow+=(1-follow)*(1-Math.exp(-step*11))
-  }else if(fit.seen){
-   acquired=false
-   follow*=Math.exp(-step*9)
   }else{
-   // Wait for a palm instead of pinning the tree to screen center.
-   rig.visible=false;rig.position.set(0,baseY,0);rig.rotation.set(0,0,0);rig.scale.setScalar(baseScale)
-   return baseScale
+   // Keep the last pose through short gaps, then return to the centered tree.
+   missing+=step;closedTime=0
+   fit.unfold+=(1-fit.unfold)*f
+   if(missing>.32){
+    const ease=1-Math.exp(-step*6)
+    follow*=1-ease
+    fit.x+=(restX-fit.x)*ease;fit.y+=(restY-fit.y)*ease
+    fit.pitch*=1-ease;fit.yaw*=1-ease;fit.roll*=1-ease
+    if(follow<.002){acquired=fit.seen=false;actualDepth=follow=0}
+   }
   }
-  rig.visible=follow>.025
   const near=clamp(fit.span/Math.min(w,h),.045,.49)
   const depth=clamp(cameraZ*(1-.18/near),-8,5.8)
-  actualDepth+=(depth-actualDepth)*f
+  actualDepth+=(depth*follow-actualDepth)*f
   const perspective=1-actualDepth/cameraZ
   const heightLimit=Math.max(h*.19,fit.y-h*.054)
   const natural=fit.span*(.32+.032*fit.unfold)
   // Soft limits retain changes in apparent distance as the tree approaches the lens.
   const limit=Math.min(h*.75,w*.92,heightLimit*.96)/6
   const extent=natural/Math.pow(1+(natural/limit)**5,.2)
-  fit.size=Math.max(1.5,extent*(.135+.865*fit.unfold)*follow)
+  fit.size=restSize*(1-follow)+Math.max(9,extent*(.18+.82*fit.unfold))*follow
   const screen=fit.size*10/h,s=screen*perspective
   rig.scale.setScalar(s)
   rig.rotation.set(fit.pitch,fit.yaw,fit.roll,'ZXY')

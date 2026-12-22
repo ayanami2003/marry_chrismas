@@ -13,7 +13,7 @@ async function fallback(token){
 function setup(token){
  try{
  if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('fallback')
- const w=worker=new Worker(new URL('./tracker.js?v=palm4',import.meta.url))
+ const w=worker=new Worker(new URL('./tracker.js?v=visible5',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)

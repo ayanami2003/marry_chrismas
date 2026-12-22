@@ -5,7 +5,7 @@ import * as T from './lib/three.mjs'
 export function createDetail(renderer,scene,camera,rig,unit){
  const gpu=renderer.getContext()
  const max=Math.min(gpu.getParameter(gpu.MAX_RENDERBUFFER_SIZE),renderer.capabilities.maxTextureSize)
- const height=Math.min(max,5120),width=Math.floor(height*.85)
+ const height=Math.min(max,matchMedia("(pointer:coarse)").matches?4096:5120),width=Math.floor(height*.85)
  renderer.domElement.dataset.detail=width+' × '+height
  const target=new T.WebGLRenderTarget(width,height,{depthBuffer:true,stencilBuffer:false})
  const overlay=new T.Scene()

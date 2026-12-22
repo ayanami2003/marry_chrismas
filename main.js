@@ -1,7 +1,7 @@
 import {focusArm} from './focus.js'
-import {fit as palmPose} from './ar.js?v=palm4'
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=palm4'
-import {start,stop,detect,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=palm4'
+import {fit as palmPose} from './ar.js?v=visible5'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=visible5'
+import {start,stop,detect,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=visible5'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -197,17 +197,24 @@ function frame(t){
  try{hand=detect(t,change,delta=>{if(view.hidden&&!state.ar)state.angle+=delta},lost)}
  catch(e){console.error(e);off();toast('摄像头连接已中断，请重新开启')}
  }
- if(hand&&state.ar&&!palmPose.seen)skip()
+ if(hand&&state.ar){
+  const centerX=(hand[0].x+hand[9].x)*.5,centerY=(hand[0].y+hand[9].y)*.5
+  if(!Number.isFinite(centerX+centerY)||centerX<0||centerX>innerWidth||centerY<innerHeight*.095||centerY>innerHeight)hand=null
+  else if(!palmPose.seen)skip()
+ }
  state.hand=hand
  const showTracked=hand&&state.ar
  hand=hand||demoHand(t,innerWidth,innerHeight)
  const cursor=hand?.[8]||pointer
  if(cursor&&!showTracked)aim(cursor.x,cursor.y)
  ready=tick(dt)
- if(state.ar)focusArm(state.hand,palmPose,mirrored)
+ if(state.ar){
+  try{focusArm(state.hand,palmPose,mirrored)}
+  catch(e){console.warn(e);focusArm(null)}
+ }
  paintHand(hand,hand?null:pointer,t,dt,showTracked)
  requestAnimationFrame(frame)
 }
-fit();last=performance.now();requestAnimationFrame(frame)
+skip();fit();last=performance.now();requestAnimationFrame(frame)
 
 enable(true)
