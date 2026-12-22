@@ -1,3 +1,4 @@
+import {starField} from './stars.js?v=live7'
 import {glowBlend} from './light.js'
 import * as T from './lib/three.mjs'
 import {random} from './sky.js'
@@ -61,7 +62,8 @@ export function air(scene,camera,lights){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
  geo.setAttribute('opt',new T.Float32BufferAttribute(opt,4))
- const uniforms={time:{value:0},resolution:{value:1},drift:{value:new T.Vector2()},focus:{value:0}}
+ const uniforms={live:{value:0},spread:{value:0},time:{value:0},resolution:{value:1},drift:{value:new T.Vector2()},focus:{value:0}}
+ starField(scene,uniforms)
  const snow=new T.Points(geo,new T.ShaderMaterial({
   uniforms,transparent:true,depthWrite:false,...glowBlend,
   vertexShader:`attribute vec4 opt;uniform float time,resolution,focus;uniform vec2 drift;
@@ -93,7 +95,8 @@ export function air(scene,camera,lights){
    }`
  }))
  snow.frustumCulled=false;snow.renderOrder=6;scene.add(snow)
- return (ar,mirror,clock,dt,res,depth)=>{
+ return (ar,mirror,clock,dt,res,depth,spread)=>{
+  uniforms.spread.value=spread;uniforms.live.value=ar?1:0
   if(ar)sampleLight(video,mirror,clock)
   else{
    previous=null;driftX=driftY=0

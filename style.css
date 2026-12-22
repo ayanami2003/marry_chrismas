@@ -83,3 +83,18 @@ body:has(#help[aria-expanded=true]) #status{visibility:hidden}
 .ar #shading{background:radial-gradient(ellipse at 50% 47%,transparent 30%,#02143426 69%,#01091c80 100%),linear-gradient(#01061535,transparent 25%,transparent 76%,#01091845)}
 .ar video{filter:brightness(.88) saturate(.95)}
 .cinema .tools #full{opacity:.65}
+
+/* A translucent night sky behind the WebGL scene keeps the camera visible. */
+.ar #sky{
+ display:block;
+ background:radial-gradient(ellipse at 48% 61%,#0522520d 8%,#05194457 60%,#020723bf 100%),
+ linear-gradient(158deg,#041137b0 1%,#03627536 20%,transparent 39%,#07103c10 73%,#030a2699 100%)
+}
+#sky{transition:filter .55s ease}
+#skyVeil{
+ position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .65s ease;
+ background:radial-gradient(ellipse at 54% 55%,#09102f75 8%,#0b153ba3 47%,#02092194 100%),
+ linear-gradient(160deg,#180b50b0 7%,#0c3557a8 33%,#0c133ec9 72%,#071434bf)
+}
+.ar.galaxy #skyVeil{opacity:.89}
+.galaxy:not(.ar) #sky{filter:brightness(.65)}

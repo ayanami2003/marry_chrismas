@@ -1,6 +1,6 @@
 import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
-import {air,illumination} from './air.js'
+import {air,illumination} from './air.js?v=live7'
 import {createDetail} from './detail.js?v=live6'
 import {attachAR,fit} from './ar.js?v=live7'
 import * as T from './lib/three.mjs'
@@ -411,7 +411,7 @@ export function tick(dt){
  aurora.visible=!state.ar
  const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
- updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z)
+ updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z,s)
  const onPalm=state.ar&&fit.seen
  const unfurl=onPalm?fit.unfold:1
  if(onPalm&&t>11.75){
