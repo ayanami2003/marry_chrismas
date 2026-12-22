@@ -70,17 +70,17 @@ function button(label,on){
  camera.setAttribute('aria-pressed',on);$('#camera span').textContent=label
 }
 function off(){
- run++;stop();waiting=false;active=false;status.hidden=true;button('开启手势',false)
+ run++;stop();state.cameraPending=waiting=false;active=false;status.hidden=true;button('开启手势',false)
  mode(false)
  if(zoomed)closePhoto()
 }
 async function enable(automatic=false,facing){
  if(active||waiting){off();return}
- const id=++run;waiting=true;button('取消开启',false)
+ const id=++run;state.cameraPending=waiting=true;button('取消开启',false)
  try{
  await start(facing)
  if(run!==id)return
- active=true;waiting=false;status.hidden=false;mode(true);button('关闭摄像头',true);lost()
+ active=true;state.cameraPending=waiting=false;status.hidden=false;mode(true);button('关闭摄像头',true);lost()
  }catch(e){
  if(run!==id)return
  off()
@@ -221,8 +221,17 @@ window.addEventListener('keydown',e=>{
 function fit(){resize();sizeCanvas()}
 let pending
 window.addEventListener('resize',()=>{clearTimeout(pending);pending=setTimeout(fit,110)})
-let ready=false
+let ready=false,contextLost=false
+world.addEventListener('webglcontextlost',event=>{
+ event.preventDefault()
+ contextLost=true
+})
+world.addEventListener('webglcontextrestored',()=>{
+ contextLost=false;last=performance.now()
+ fit()
+})
 function frame(t){
+ if(document.hidden||contextLost){last=t;requestAnimationFrame(frame);return}
  const dt=Math.max(0,Math.min(.15,(t-last)/1000));last=t
  let hand=null
  if(active&&!album.open){

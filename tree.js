@@ -526,7 +526,7 @@ export function tick(dt){
  p.visible=u.intro.value>9.8&&(p.position.x*(-sin(state.angle))+p.position.z*cos(state.angle)>-.26||s>.4)
  p.scale.setScalar(.59+.34*s)
  })
- if(!highRes||!drawDetail(width,height,worldScale,state.ar||s>.005||state.open)){
+ if(!highRes||!drawDetail(width,height,worldScale,state.ar||state.cameraPending||s>.005||state.open)){
    highRes=false;camera.layers.enableAll();renderer.render(scene,camera)
  }
  return elapsed>=11.75

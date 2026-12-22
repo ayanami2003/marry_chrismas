@@ -30,15 +30,24 @@ export function createDetail(renderer,scene,camera,rig,unit){
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),shader)
  quad.frustumCulled=false;overlay.add(quad)
  const center=new T.Vector3(),view=camera.clone()
- let initialized=false
+ let initialized=false,unusedSince=0
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{initialized=false})
  return function draw(w,h,scale,full){
   const base=unit.value
   if(full){
+   // The supersampling target can exceed 110 MB. Release it after leaving
+   // the landscape, but avoid reallocating during a short gesture.
+   if(initialized){
+    const now=performance.now()
+    if(!unusedSince)unusedSince=now
+    if(now-unusedSince>1400){target.dispose();initialized=false}
+   }
    camera.layers.enableAll()
    renderer.render(scene,camera)
    camera.layers.set(0)
    return true
   }
+  unusedSince=0
   if(!initialized){
    renderer.setRenderTarget(target)
    initialized=gpu.checkFramebufferStatus(gpu.FRAMEBUFFER)===gpu.FRAMEBUFFER_COMPLETE
