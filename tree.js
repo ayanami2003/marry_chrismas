@@ -173,11 +173,12 @@ const pineRand=random(749)
 function pine(x,y,z,a,l,g){
  const dir=a+(pineRand()-.5)*.45
  const dx=l*cos(dir),dz=l*sin(dir),dy=l*(pineRand()*.54-.25)
- const w=.009+pineRand()*.012
+ const w=.011+pineRand()*.013
  needles.push(x,y-w,z,x+dx,y+dy,z+dz,x-w*sin(dir),y+w,z+w*cos(dir))
- const frost=pineRand()>.875&&g>.4
- const green=(.32+pineRand()*.72)*(.3+g*.7)
- shades.push(.06*green,.18*green,.14*green,...(frost?[.48,.62,.61]:[.096*green,.52*green,.32*green]),.015*green,.28*green,.19*green)
+ const snowline=.88-.06*cos(4.7*y+1.2*x-z*2.)-.07*sin(10.*z+3.*x)
+ const frost=pineRand()>snowline&&g>.4&&dy>-.007
+ const green=(.42+pineRand()*.69)*(.27+g*.73)
+ shades.push(.06*green,.18*green,.14*green,...(frost?[.58,.74,.8]:[.096*green,.52*green,.32*green]),.015*green,.28*green,.19*green)
 }
 for(let i=0;i<17;i++){
  let t=.057+i*.057;
@@ -215,7 +216,7 @@ branches.setAttribute('pigment',new T.Float32BufferAttribute(shades,3))
 needles.length=shades.length=0
 const foliage=new T.Mesh(branches,new T.ShaderMaterial({
  side:T.DoubleSide,uniforms,
- vertexShader:`attribute vec3 pigment;varying vec3 tone;uniform float intro,spread;uniform vec3 key,ambient;
+ vertexShader:`attribute vec3 pigment;varying vec3 tone;uniform float intro,spread,time;uniform vec3 key,ambient;
  void main(){
  vec3 p=position;
  float growth=smoothstep(.025,.2,(intro-1.55)/6.55-(p.y+2.4)/5.34);
@@ -228,6 +229,9 @@ const foliage=new T.Mesh(branches,new T.ShaderMaterial({
  float rim=pow(1.-abs(dot(normal,normalize(-mv.xyz))),2.);
  vec3 warm=vec3(1.,.55,.19)*pow(max(0.,cos(12.*p.y+8.*p.z+4.*p.x)),12.);
  float crown=clamp(length(p.xz)/(.22+2.1*layer),0.,1.);
+ float breeze=sin(time*.93+p.y*.91+1.45*p.x)+.4*sin(time*1.76+p.z*1.2);
+ p.x+=breeze*.012*crown;
+ p.y+=sin(1.27*time+p.z*1.9+p.x)*.016*crown*crown;
  float shade=.42+.58*crown*crown;
  vec3 needles=pigment*(.45+scallop*.5+direct*.64)*ambient*shade;
  vec3 frost=vec3(.046,.11,.16)*rim*crown;
@@ -368,18 +372,34 @@ for(let i=0;i<3;i++){
  plane.rotation.x=-Math.PI/2;plane.position.y=-2.675;rig.add(plane);rings.push(plane)
 }
 const star=starGroup,starGeo=new T.BufferGeometry(),verts=[],colors=[]
-function point(i){let a=i*tau/12,s=i%2?.121:.33;return [sin(a)*s,cos(a)*s,0]}
+// Two pyramidal faces, a bevel and a narrow equatorial rim give the
+// crystal real facets when the wrist turns and light slides across it.
+function point(i,k=1,z=0){
+ const a=i*tau/12,radius=(i%2?.149:.367)*k
+ return [sin(a)*radius,cos(a)*radius,z]
+}
+function facet(a,b,c,shade){
+ verts.push(...a,...b,...c)
+ colors.push(...shade,...shade,...shade)
+}
 for(let i=0;i<12;i++){
- verts.push(0,0,.114,...point(i),...point(i+1))
- colors.push(1,1,1,...(i%2?[.46,.72,1]:[1,1,1]),...(i%2?[.72,.91,1]:[.87,.97,1]))
+ const j=i+1
+ for(const sign of [1,-1]){
+  const a=point(i,.84,.051*sign),b=point(j,.84,.051*sign)
+  facet([0,0,.186*sign],a,b,i%2?[.46,.76,1]:[.98,1,1])
+  facet(a,point(i),point(j),[.68,.91,1])
+  facet(a,point(j),b,[.88,.96,1])
+ }
 }
 starGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
 starGeo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-star.add(new T.Mesh(starGeo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
+starGeo.computeVertexNormals()
+const silver=new T.MeshStandardMaterial({vertexColors:true,metalness:.53,roughness:.17,emissive:0x659dcc,side:T.DoubleSide})
+star.add(new T.Mesh(starGeo,silver))
 star.position.y=3.14;rig.add(star)
 const halo=new Dust()
-halo.add(0,0,.12,icy,2.9,3,.28)
-halo.add(0,0,.13,icy,1.53,3,.54)
+halo.add(0,0,.12,icy,3.3,3,.29)
+halo.add(0,0,.13,icy,1.53,3,.4)
 halo.add(0,0,.12,icy,2.1,2,.8)
 for(let j=0;j<164;j++){
  let d=r()**2*.83,a=r()*tau
@@ -477,7 +497,9 @@ export function tick(dt){
  star.position.y+=.32*smooth((flight-.965)/.035)+.07*sin(clock*3)*(1-smooth(flight*24))
  star.scale.setScalar((1+3.6*(1-unfurl)**2)*Math.max(0,1-s*1.7)*(.99+.078*sin(clock*3)+.35*Math.exp(-((t-8.13)**2)*7)));star.visible=s<.58
  star.rotation.z=.25*sin(clock*1.68)*(1-flight)
- star.rotation.y=.24*sin(clock*1.6)-rig.rotation.y*.63
+ star.rotation.y=.4*sin(clock*1.25)-rig.rotation.y*.49
+ star.rotation.x=.13*sin(clock*.8)
+ silver.emissiveIntensity=.87+.33*sin(clock*2.13)
  const ornaments=1-smooth((s-.06)/.62)
  for(const mesh of batches.values())mesh.count=0
  for(let {obj,x,y,z,far,at,sz,slots} of balls){
