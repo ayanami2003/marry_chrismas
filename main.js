@@ -1,4 +1,4 @@
-import {focusArm} from './focus.js?v=live6'
+import {focusArm} from './focus.js?v=live7'
 import {fit as palmPose} from './ar.js?v=live7'
 import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live7'
 import {start,stop,detect,resetGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live7'

@@ -2,6 +2,7 @@ import {createDetector,prepare,progress} from './detector.js?v=live7'
 const video=document.querySelector('video')
 const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
 const apple=/Apple/.test(navigator.vendor)||/iPhone|iPad|iPod/.test(navigator.userAgent)
+let frameCallback,videoFrame=0
 let inFlight=0,frameCount=0,job=0,attempt=0
 export function tracking(){
  if(fail)return '模型未就绪 · 点此重试'
@@ -56,7 +57,7 @@ export async function start(facing=mobile?'environment':'user'){
  const token=++session;attempt=frameCount=inFlight=0
  setup(token)
  const capture=await navigator.mediaDevices.getUserMedia({video:{
-  facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}
+  facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}
  },audio:false})
  if(token!==session){capture.getTracks().forEach(t=>t.stop());return}
  const track=capture.getVideoTracks()[0]
@@ -65,10 +66,21 @@ export async function start(facing=mobile?'environment':'user'){
  video.style.transform=mirrored?'scaleX(-1)':'none'
  stream=capture;video.hidden=false;video.style.opacity=1;video.muted=true;video.playsInline=true;video.autoplay=true;video.srcObject=stream
  await video.play()
+ if(token!==session)return
  video.style.opacity=""
+ if(video.requestVideoFrameCallback){
+  function presented(){
+   if(token!==session)return
+   videoFrame++
+   frameCallback=video.requestVideoFrameCallback(presented)
+  }
+  presented()
+ }
 }
 export function stop(){
  session++;job++;clearTimeout(initializing)
+ if(frameCallback!=null)video.cancelVideoFrameCallback?.(frameCallback)
+ frameCallback=null;videoFrame=0
  stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;video.style.opacity="";stream=null
  worker?.terminate();worker=null;local?.close();local=null
  pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;lastFrame=-1
@@ -80,9 +92,10 @@ export function retryModel(){
 function send(t){
  if(pendingFrame&&t-inFlight>1900){fallback(session);return}
  if(!ready||pendingFrame||t-lastTime<(worker?24:32)||video.readyState<2||video.videoWidth===0)return
- lastTime=t
+ // Skip repeated frames while retaining a clock fallback on sleeping Safari streams.
+ if(frameCallback!=null&&lastFrame===videoFrame&&t-lastTime<95)return
+ lastFrame=videoFrame;lastTime=t
  // Match the visible cover crop, including landscape streams in portrait WebKit.
- // Read fresh pixels on a clock: Apple live streams may repeat currentTime.
  const vw=video.videoWidth,vh=video.videoHeight
  const zoom=Math.max(innerWidth/vw,innerHeight/vh)
  const sw=innerWidth/zoom,sh=innerHeight/zoom

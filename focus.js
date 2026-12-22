@@ -24,7 +24,8 @@ export function focusArm(p,pose,mirror){
  const w=innerWidth,h=innerHeight,sw=video.videoWidth,sh=video.videoHeight
  if(performance.now()-last<24&&visible)return
  last=performance.now()
- const d=Math.min(1.6,Math.max(1,sw/w,sh/h),1600/Math.max(w,h))
+ // Never enlarge the camera crop just to throw pixels away after masking.
+ const d=Math.min(Math.max(1,devicePixelRatio),2.5,Math.min(sw/w,sh/h),2160/Math.max(w,h))
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
   mask.width=Math.round(w*.33);mask.height=Math.round(h*.33)
@@ -50,7 +51,7 @@ export function focusArm(p,pose,mirror){
  layer.globalCompositeOperation='source-in'
  layer.save()
  if(mirror){layer.translate(w,0);layer.scale(-1,1)}
- layer.drawImage(video,(w-z*sw)*.5,(h-z*sh)*.5,z*sw,z*sh);layer.restore()
+ layer.drawImage(video,(sw-w/z)*.5,(sh-h/z)*.5,w/z,h/z,0,0,w,h);layer.restore()
  layer.globalCompositeOperation='source-atop'
  const s=Math.max(1.5,pose.size)
  layer.save();layer.translate(pose.x,pose.y);layer.rotate(-pose.roll);layer.scale(1,.43)
