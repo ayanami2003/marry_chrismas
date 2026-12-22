@@ -1,5 +1,5 @@
-import {createDetail} from './detail.js'
-import {attachAR} from './ar.js'
+import {createDetail} from './detail.js?v=ar3'
+import {attachAR} from './ar.js?v=ar3'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -45,6 +45,9 @@ void main(){
    a*=.17+.83*smoothstep(1.5,8.,intro);
    p.y=mod(p.y-time*(.15+phase*.34)+6.,12.)-6.;
    p.x+=.25*sin(time*.6+phase*40.+p.y);
+   float defocus=smoothstep(1.3,6.,abs(p.z));
+   sz*=1.+defocus*.94;
+   a*=1.-defocus*.69;
  }else if(kind==7.0){
    float t=clamp(burst*.55,0.,1.);
    p=position+farPos*(1.-pow(1.-t,3.));p.y-=t*t*2.5;
@@ -88,6 +91,11 @@ void main(){
  float near=exp(-dist*dist*2.)*hand.z;
  mv.xy+=near*.17*(hand.xy-mv.xy);
  float z=15.858/-mv.z;
+ if(kind==1.||kind==2.){
+  float depth=smoothstep(16.,18.,-mv.z);
+  sz*=1.+depth*.6;
+  a*=1.-depth*.57;
+ }
  gl_Position=projectionMatrix*mv;
  c=tint+vec3(.55,.25,.05)*near;
  opacity=a*(1.+near)*clamp(z*z,.3,1.6);
@@ -221,7 +229,7 @@ tree.add(ribbon)
 for(let j=0;j<3900;j++){
  const t=r()**.7,a=tau*r(),[x,y,z]=pos(t,a,.62+r()*.53)
  const c=[cream,white,gold,red,blue,jade,gold,gold][Math.floor(8*r())]
- if(j<410)lamp(x,y,z,c,r()**2*1.3+.33)
+ if(j<420)lamp(x,y,z,c,r()**2*1.3+.33)
  else dust.add(x,y,z,c,.012+r()*.044,0,.7+r()*.48)
 }
 for(let i=0;i<2400;i++){

@@ -6,6 +6,7 @@ export function createDetail(renderer,scene,camera,rig,unit){
  const gpu=renderer.getContext()
  const max=Math.min(gpu.getParameter(gpu.MAX_RENDERBUFFER_SIZE),renderer.capabilities.maxTextureSize)
  const height=Math.min(max,5120),width=Math.floor(height*.85)
+ renderer.domElement.dataset.detail=width+' × '+height
  const target=new T.WebGLRenderTarget(width,height,{depthBuffer:true,stencilBuffer:false})
  const overlay=new T.Scene()
  const rect=new T.Vector4()
@@ -36,7 +37,7 @@ export function createDetail(renderer,scene,camera,rig,unit){
    renderer.setRenderTarget(target)
    initialized=gpu.checkFramebufferStatus(gpu.FRAMEBUFFER)===gpu.FRAMEBUFFER_COMPLETE
    renderer.setRenderTarget(null)
-   if(!initialized){target.dispose();return false}
+   if(!initialized){target.dispose();delete renderer.domElement.dataset.detail;return false}
   }
   if(full){
    camera.layers.enableAll()

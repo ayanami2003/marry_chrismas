@@ -1,9 +1,9 @@
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=ar2'
-import {start,stop,detect,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=ar2'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=ar3'
+import {start,stop,detect,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=ar3'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
-const world=$('#world'),hint=$('#hint'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
-const initial=hint.innerHTML
+const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
+
 let last=performance.now(),pointer=null,down=null,active=false,waiting=false,run=0,notice,photos=[],zoomed=false
 function toast(message){
  clearTimeout(notice);$('#toast').textContent=message;$('#toast').hidden=false
@@ -48,10 +48,15 @@ function lost(){
  if(zoomed)closePhoto()
 }
 const modeButton=$('#mode'),help=$('#help'),controls=$('.demoControls')
+function syncInfo(){
+ const video=$('video')
+ const line=world.dataset.detail?'树 '+world.dataset.detail:''
+ $('#resolution').textContent=line+(active?'  ·  镜头 '+video.videoWidth+' × '+video.videoHeight:'')
+}
 function mode(ar){
  state.ar=ar;state.hand=null;state.closed=false;state.open=false;state.kick=0;mark()
  document.body.classList.toggle('ar',ar)
- modeButton.hidden=!active
+ modeButton.hidden=!active;syncInfo()
  modeButton.title=ar?'切换到星空手势':'切换到掌上实景'
  modeButton.setAttribute('aria-label',modeButton.title)
  modeButton.setAttribute('aria-pressed',ar)
@@ -82,7 +87,7 @@ async function enable(automatic=false){
 camera.onclick=()=>enable()
 modeButton.onclick=()=>{mode(!state.ar);skip()}
 help.onclick=()=>{
- controls.hidden=!controls.hidden
+ controls.hidden=!controls.hidden;syncInfo()
  help.setAttribute('aria-expanded',!controls.hidden)
 }
 window.addEventListener('pagehide',off)

@@ -33,7 +33,8 @@ export function attachAR(scene,rig){
    roll=clamp((p[0].x-p[9].x)/palm*.23,-.28,.28)
    pitch=clamp(.19+(p[9].z-p[0].z)/palm*.26,.08,.43)
    yaw=clamp((p[5].z-p[17].z)/palm*.85,-.7,.7)
-   size=Math.max(9,Math.min((closed?.20:.33)*palm,h*.104,w*.178,(y-h*.05)/6.45))
+   const topMargin=Math.max(44,h*.08)+(x>w*.72||x<w*.2?24:0)
+   size=Math.max(9,Math.min((closed?.138:.34)*palm,h*.106,w*.178,(y-topMargin)/6.45))
    const palmZ=p[5].z*.25+p[17].z*.25+p[9].z*.2+p[0].z*.3
    function world(v){
     const depth=clamp((v.z-palmZ)/palm,-1,1)*size*3.6
