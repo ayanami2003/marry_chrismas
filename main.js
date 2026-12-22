@@ -69,8 +69,8 @@ function button(label,on){
  camera.title=label;camera.setAttribute('aria-label',label)
  camera.setAttribute('aria-pressed',on);$('#camera span').textContent=label
 }
-function off(){
- run++;stop();state.cameraPending=waiting=false;active=false;status.hidden=true;button('开启手势',false)
+function off(switching=false){
+ run++;stop(switching);state.cameraPending=waiting=false;active=false;status.hidden=true;button('开启手势',false)
  mode(false)
  if(zoomed)closePhoto()
 }
@@ -92,7 +92,7 @@ status.onclick=()=>{if(tracking().includes('重试'))retryModel()}
 camera.onclick=()=>enable()
 $('#flip').onclick=async()=>{
  const old=mirrored?'user':'environment'
- off()
+ off(true)
  const changed=await enable(true,mirrored?'environment':'user')
  if(changed===false&&!active&&!waiting)await enable(false,old)
  if(active&&(mirrored?'user':'environment')===old)toast('当前设备没有可切换的镜头')

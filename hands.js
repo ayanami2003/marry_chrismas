@@ -37,7 +37,7 @@ async function setup(token){
  const w=worker=new Worker(new URL('./tracker.js?v=live7',import.meta.url))
  function retry(e){
   if(w!==worker)return
-  clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)
+  clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(session)
  }
  w.onerror=e=>{e.preventDefault();retry(e)}
  w.onmessageerror=retry
@@ -45,6 +45,7 @@ async function setup(token){
   if(w!==worker)return
   if(data.error)return retry(data.error)
   if(data.ready){clearTimeout(initializing);ready=true;return}
+  if(data.session!==session)return
   result=data;pendingFrame=false;frameCount++
  }
  initializing=setTimeout(()=>retry('timeout'),packed?3800:45000)
@@ -56,7 +57,7 @@ export const mobile=/iPhone|iPod|iPad|Android/.test(navigator.userAgent)||(navig
 export async function start(facing=mobile?'environment':'user'){
  if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported')
  const token=++session;attempt=frameCount=inFlight=0
- setup(token)
+ if(!ready)setup(token)
  const capture=await navigator.mediaDevices.getUserMedia({video:{
   facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}
  },audio:false})
@@ -78,13 +79,16 @@ export async function start(facing=mobile?'environment':'user'){
   presented()
  }
 }
-export function stop(){
+export function stop(switching=false){
  session++;job++;clearTimeout(initializing)
  if(frameCallback!=null)video.cancelVideoFrameCallback?.(frameCallback)
  frameCallback=null;videoFrame=0
  stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;video.style.opacity="";stream=null
- worker?.terminate();worker=null;local?.close();local=null
- pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;integrated=0;lastFrame=-1
+ // A lens change may reuse the running graph. An explicit stop always frees it.
+ if(!switching||!ready){
+  worker?.terminate();worker=null;local?.close();local=null;ready=false
+ }
+ pendingFrame=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;integrated=0;lastFrame=-1
 }
 export function retryModel(){
  if(!stream)return
@@ -122,13 +126,13 @@ function send(t){
  if(apple){
   try{
    const pixels=ctx2.getImageData(0,0,w,h).data
-   dest.postMessage({pixels,w,h,t},[pixels.buffer])
+   dest.postMessage({pixels,w,h,t,session:token},[pixels.buffer])
   }catch{fallback(token)}
   return
  }
  createImageBitmap(analysis).then(frame=>{
-  if(dest!==worker){frame.close();return}
-  dest.postMessage({frame,t},[frame])
+  if(dest!==worker||token!==session){frame.close();return}
+  dest.postMessage({frame,t,session:token},[frame])
  }).catch(()=>fallback(token))
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
