@@ -15,7 +15,7 @@ export function tracking(){
  return ({open:'张掌',palm:'并指',pinch:'捏合',wave:'转动',fist:'握拳',victory:'比 V'})[stable]||'跟随中'
 }
 let stream,session=0,worker,local,ready=false,pendingFrame=false,result,fail,initializing
-let hand,target,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,previousX
+let hand,target,integrated=0,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,previousX
 async function fallback(token,standard=false){
  if(token!==session)return
  const request=++job
@@ -83,7 +83,7 @@ export function stop(){
  frameCallback=null;videoFrame=0
  stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;video.style.opacity="";stream=null
  worker?.terminate();worker=null;local?.close();local=null
- pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;lastFrame=-1
+ pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;integrated=0;lastFrame=-1
 }
 export function retryModel(){
  if(!stream)return
@@ -159,9 +159,9 @@ export function detect(t,change,pan,missing){
   if(points){
    lostAt=t
    const w=innerWidth,h=innerHeight,ratio=w/h
-   const value=gesture(points.map(p=>({x:p.x*ratio,y:p.y})),world)
-   const sx=w,sy=h
+     const sx=w,sy=h
    const center=(points[9].x+points[0].x)*.5
+   const value=gesture(points.map(p=>({x:p.x*ratio,y:p.y})),world)
    if(previousX!==undefined){
     const delta=(previousX-center)*(mirrored?1:-1)
     if(Math.abs(delta)>.003&&Math.abs(delta)<.18&&value!=='pinch')pan(delta*3.3)
@@ -178,7 +178,9 @@ export function detect(t,change,pan,missing){
      let movement=0
      for(let i of [0,5,9,13,17])movement+=(next[i][axis]-target[i][axis])/5
      const speed=Math.abs(movement)/delta
-     next[axis]=speed>.1&&speed<2.8?movement*Math.min(.85,(t-timestamp+10)/delta):0
+     // Extrapolate only the shared palm motion. Cap jumps on reacquisition.
+     const lead=Math.min(.82,(t-timestamp+12)/delta)
+     next[axis]=speed>.08&&speed<2.35?Math.max(-20,Math.min(20,movement*lead)):0
     }
    }
    next.time=timestamp;target=next
@@ -191,11 +193,17 @@ export function detect(t,change,pan,missing){
  if(target&&t-lostAt>360){target=hand=null;previousX=undefined;stable=pending='';missing()}
  if(!target)return null
  if(!hand)hand=target.map(v=>({...v}))
+ const step=Math.max(.002,Math.min(.064,(t-integrated)/1000))
+ integrated=t
+ const orient=1-Math.exp(-step*34)
+ const k=Math.max(0,1-(t-lostAt)/69)
+ const pixelSpan=Math.max(25,dist(target[5],target[17]))
  for(let i=0;i<hand.length;i++){
-  const p=hand[i],q=target[i],alpha=Math.min(.97,.36+dist(p,q)/26)
-  const k=Math.max(0,1-(t-lostAt)/65)
-  p.x+=(q.x+(target.x||0)*k-p.x)*alpha;p.y+=(q.y+(target.y||0)*k-p.y)*alpha;p.z+=(q.z-p.z)*.55
-  for(const key of ['X','Y','Z'])p[key]+=(q[key]-p[key])*.49
+  const p=hand[i],q=target[i]
+  const speed=19+Math.min(155,dist(p,q)*580/pixelSpan)
+  const alpha=1-Math.exp(-step*speed)
+  p.x+=(q.x+(target.x||0)*k-p.x)*alpha;p.y+=(q.y+(target.y||0)*k-p.y)*alpha;p.z+=(q.z-p.z)*orient
+  for(const key of ['X','Y','Z'])p[key]+=(q[key]-p[key])*orient
  }
  return hand
 }

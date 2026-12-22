@@ -55,10 +55,10 @@ export function attachAR(scene,rig){
    const growth=.96+.04*smooth(frame.open,.14,.85)
    if(!acquired){acquired=fit.seen=true;velocity=tilt=tiltSpeed=0}
    follow+=(1-follow)*(1-Math.exp(-step*9))
-   const dx=x-fit.x
-   const snap=1-Math.exp(-step*(follow<.94?10:clamp(37+Math.abs(dx)*.85,37,130)))
-   fit.x+=dx*snap;fit.y+=(y-fit.y)*snap
-   fit.span+=(span-fit.span)*f
+   const dx=x-fit.x,dy=y-fit.y
+   const snap=1-Math.exp(-step*(follow<.94?10:clamp(27+Math.hypot(dx,dy)*1.9,27,145)))
+   fit.x+=dx*snap;fit.y+=dy*snap
+   fit.span+=(span-fit.span)*(1-Math.exp(-step*(10+Math.min(28,Math.abs(span-fit.span)))))
    fit.unfold+=(growth-fit.unfold)*(1-Math.exp(-step*(growth>fit.unfold?8:13)))
    velocity+=((dx/Math.max(.01,step)/w)-velocity)*f
    // Damped lean of the crown with a stationary pivot at the hand.
@@ -80,7 +80,7 @@ export function attachAR(scene,rig){
    }
   }
   const near=clamp(fit.span/Math.min(w,h),.045,.49)
-  const depth=clamp(cameraZ*(1-.18/near),-8,5.8)
+  const depth=6.5*Math.tanh(2.35*(1-.18/near))
   actualDepth+=(depth*follow-actualDepth)*f
   const perspective=1-actualDepth/cameraZ
   const heightLimit=Math.max(h*.19,fit.y-h*.054)
