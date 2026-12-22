@@ -235,3 +235,9 @@ function frame(t){
 skip();fit();last=performance.now();requestAnimationFrame(frame)
 
 enable(true)
+
+// Keep installation off the initial interaction path.
+if('serviceWorker' in navigator){
+ const install=()=>navigator.serviceWorker.register('./offline.js',{updateViaCache:'none'}).catch(()=>{})
+ window.addEventListener('load',()=>setTimeout(install,1800),{once:true})
+}
