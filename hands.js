@@ -1,5 +1,5 @@
-import {gesture} from './gestures.js?v=live7'
-import {createDetector,prepare,progress} from './detector.js?v=live7'
+import {gesture} from './gestures.js?v=live7b'
+import {createDetector,prepare,progress} from './detector.js?v=live7b'
 const video=document.querySelector('video')
 const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
 const apple=/Apple/.test(navigator.vendor)||/iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -34,7 +34,7 @@ async function setup(token){
  if(!window.Worker||!window.OffscreenCanvas||(!apple&&!window.createImageBitmap))throw Error('fallback')
  const packed=await prepare()
  if(token!==session)return
- const w=worker=new Worker(new URL('./tracker.js?v=live7',import.meta.url))
+ const w=worker=new Worker(new URL('./tracker.js?v=live7b',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(session)

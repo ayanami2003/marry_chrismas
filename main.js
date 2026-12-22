@@ -1,7 +1,7 @@
-import {focusArm} from './focus.js?v=live7'
-import {fit as palmPose} from './ar.js?v=live7'
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live7'
-import {start,stop,detect,resetGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live7'
+import {focusArm} from './focus.js?v=live7b'
+import {fit as palmPose} from './ar.js?v=live7b'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live7b'
+import {start,stop,detect,resetGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live7b'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')

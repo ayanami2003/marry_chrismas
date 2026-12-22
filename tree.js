@@ -1,9 +1,9 @@
-import {qualityController} from './quality.js?v=live7'
+import {qualityController} from './quality.js?v=live7b'
 import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
-import {air,illumination} from './air.js?v=live7'
-import {createDetail} from './detail.js?v=live7'
-import {attachAR,fit} from './ar.js?v=live7'
+import {air,illumination} from './air.js?v=live7b'
+import {createDetail} from './detail.js?v=live7b'
+import {attachAR,fit} from './ar.js?v=live7b'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js?v=live6'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5

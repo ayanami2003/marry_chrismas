@@ -1,6 +1,6 @@
 # 掌上星河 · 20 次迭代
 
-[打开 GitHub Pages](https://ayanami2003.github.io/marry_chrismas/?v=live7) · [版本历史](https://github.com/ayanami2003/marry_chrismas/commits/main/)
+[打开 GitHub Pages](https://ayanami2003.github.io/marry_chrismas/?v=live7b) · [版本历史](https://github.com/ayanami2003/marry_chrismas/commits/main/)
 
 以下是同一次网页发布中的 20 个独立提交。用 macOS 上的 WebKit 和 Chrome 测试，通过模拟摄像头输入手部样本，运行网页实际使用的 MediaPipe 模型和 WebGL 渲染器。未在实体 iPhone 上验证长时间使用、发热、耗电和弱光下的跟踪表现。
 
@@ -39,3 +39,7 @@ WebKit，393 × 852 视口，1889 × 4096 绘图缓冲区。每种状态稳定�
 | 新版散开 | 60 | 21 毫秒 | 3 | 0 |
 
 新版稳定散开时仍绘制 65,856 个粒子点。模拟摄像头连续移动 4.4 秒期间，定时采样均有手部姿态，横向移动约 181 个 CSS 像素。渲染帧率和模型识别频率是不同的指标。正式使用中的识别效果取决于镜头、照明、浏览器和手机性能。
+
+## 发布后复测
+
+在 WebKit 中模拟本地数据库延迟 2.2 秒后打开，复现了刷新时重复下载模型的情况。修复后，缓存查找超时不会取消稍后的写入。相同延迟下再次打开不再请求这两个文件。运行 `node tests/slow-cache.mjs` 可验证即使下载先于数据库打开完成，两份资源仍然会写入。

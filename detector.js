@@ -9,20 +9,25 @@ export const progress=()=>Math.floor(100*(loaded[0]+loaded[1])/total)
 let storage
 function cache(){
  if(!storage)storage=new Promise(resolve=>{
-  // Storage can be restricted, or blocked until a suspended tab wakes up.
-  const timer=setTimeout(()=>resolve(null),450)
   const req=indexedDB.open('starry-noel-tracker',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('models')
-  req.onerror=req.onblocked=()=>resolve(null)
-  req.onsuccess=()=>{clearTimeout(timer);resolve(req.result)}
+  req.onerror=()=>resolve(null)
+  req.onsuccess=()=>resolve(req.result)
  }).catch(()=>null)
  return storage
+}
+// Only the lookup has a deadline. A slow open must still accept the new
+// bytes when it eventually succeeds, even if the download finished first.
+async function lookup(db,key){
+ let timer
+ const limit=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500)})
+ try{return await Promise.race([limit,db.then(store=>store?read(store,key):null)])}
+ finally{clearTimeout(timer)}
 }
 function read(db,key){
  return new Promise(resolve=>{
   const req=db.transaction('models').objectStore('models').get(key)
-  const timer=setTimeout(()=>resolve(null),350)
-  req.onsuccess=()=>{clearTimeout(timer);resolve(req.result)}
+  req.onsuccess=()=>resolve(req.result)
   req.onerror=()=>resolve(null)
  })
 }
@@ -53,21 +58,19 @@ async function unpack(bytes,file){
  return data
 }
 async function load(file,i){
- const db=await cache(),key='v1:'+file.path
- if(db){
-  try{
-   const saved=await read(db,key)
-   if(saved?.length===file.size){
-    const data=await unpack(saved,file)
-    loaded[i]=file.size
-    return data
-   }
-  }catch{} // Redownload an unreadable or damaged entry.
- }
+ const db=cache(),key='v1:'+file.path
+ try{
+  const saved=await lookup(db,key)
+  if(saved?.length===file.size){
+   const data=await unpack(saved,file)
+   loaded[i]=file.size
+   return data
+  }
+ }catch{} // Redownload an unreadable or damaged entry.
  const bytes=await download(file,i)
  const data=await unpack(bytes,file)
  // Only the two validated, static model assets are persisted.
- try{db?.transaction('models','readwrite').objectStore('models').put(bytes,key)}catch{}
+ db.then(store=>store?.transaction('models','readwrite').objectStore('models').put(bytes,key)).catch(()=>{})
  return data
 }
 export function prepare(){
