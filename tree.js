@@ -2,7 +2,7 @@ import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
 import {air,illumination} from './air.js'
 import {createDetail} from './detail.js?v=live6'
-import {attachAR,fit} from './ar.js?v=live6'
+import {attachAR,fit} from './ar.js?v=live7'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js?v=live6'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -11,7 +11,7 @@ camera.position.z=5/Math.tan(17.5*Math.PI/180)
 const rig=new T.Group(),tree=new T.Group()
 scene.add(rig);rig.add(tree)
 const pose=attachAR(scene,rig)
-export const state={ar:false,hand:null,closed:false,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
+export const state={ar:false,hand:null,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
 const uniforms={...illumination,intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
 let width,height,scale,clock=0,baseY
 const qualityMax=()=>Math.min(Math.max(devicePixelRatio,4096/Math.max(width,height),Math.sqrt(8847360/(width*height))),renderer.capabilities.maxTextureSize/Math.max(width,height))
@@ -409,7 +409,7 @@ export function tick(dt){
  state.kick*=Math.exp(-dt*1.25);tree.rotation.y=state.angle
  tree.rotation.x=state.elevation||0
  aurora.visible=!state.ar
- const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY,state.closed)
+ const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
  updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z)
  const onPalm=state.ar&&fit.seen

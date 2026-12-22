@@ -1,7 +1,7 @@
 import {focusArm} from './focus.js?v=live6'
-import {fit as palmPose} from './ar.js?v=live6'
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live6'
-import {start,stop,detect,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live7'
+import {fit as palmPose} from './ar.js?v=live7'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live7'
+import {start,stop,detect,resetGesture,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live7'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -12,6 +12,7 @@ function toast(message){
  notice=setTimeout(()=>$('#toast').hidden=true,3450)
 }
 function mark(){
+ document.body.classList.toggle('galaxy',state.open)
  for(let b of document.querySelectorAll('[aria-pressed][data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===(state.open?'open':'fist'))
 }
 function closePhoto(){view.hidden=true;zoomed=false}
@@ -23,20 +24,17 @@ function focusPhoto(i,gesture){
 view.onclick=closePhoto
 function change(mode,point){
  const live=!!point
- if(live&&state.ar){
-  state.closed=mode==='fist'
-  if(zoomed&&mode!=='pinch')closePhoto()
-  if(mode!=='pinch'){
-   if(mode==='open'||mode==='fist'){state.open=false;mark()}
-   return
-  }
+ const scatter=mode==='open'||mode==='victory'
+ const gather=mode==='fist'||mode==='palm'
+ if(live&&mode==='wave'){
+  if(zoomed)closePhoto()
+  return
  }
  skip()
- if(live)status.textContent=({fist:'握拳 · 聚合',open:'张手 · 散开',wave:'挥手 · 旋转',pinch:photos.length?'捏合 · 聚焦':'捏合 · 许愿'})[mode]
- else preview(mode)
+ if(!live)preview(mode)
  if(mode!=='pinch'&&zoomed)closePhoto()
- if(mode==='fist'||mode==='open'){
- state.open=mode==='open';state.kick=0;mark()
+ if(gather||scatter){
+  state.open=scatter;state.kick=0;mark()
  }else if(mode==='wave'&&!live)state.kick=5.4
  else if(mode==='pinch'){
  if(photos.length)focusPhoto(closest(point?.x??innerWidth/2,point?.y??innerHeight/2),live)
@@ -45,7 +43,8 @@ function change(mode,point){
 }
 for(let el of document.querySelectorAll('[data-mode]'))el.onclick=()=>change(el.dataset.mode)
 function lost(){
- state.hand=null;state.closed=false
+ state.hand=null
+ if(state.ar&&state.open){state.open=false;mark()}
  status.textContent='请在镜头前举起一只手'
  if(zoomed)closePhoto()
 }
@@ -56,7 +55,7 @@ function syncInfo(){
  $('#resolution').textContent=line+(active?'  ·  镜头 '+video.videoWidth+' × '+video.videoHeight:'')
 }
 function mode(ar){
- state.ar=ar;state.hand=null;state.closed=false;state.open=false;state.kick=0;mark()
+ resetGesture();state.ar=ar;state.hand=null;state.open=false;state.kick=0;mark()
  document.body.classList.toggle('ar',ar)
  modeButton.hidden=!active;$('#flip').hidden=!ar;syncInfo()
  if(!ar)focusArm(null)
@@ -207,7 +206,8 @@ function frame(t){
  catch(e){console.error(e);off();toast('摄像头连接已中断，请重新开启')}
  }
  if(active){
-  const msg=tracking()
+  const pose=tracking()
+  const msg=!hand||pose==='捏合'?pose:state.open?'星河 · 收拢聚树':'掌上跟随 · 张手散开'
   if(status.textContent!==msg)status.textContent=msg
   status.classList.toggle('locked',!!hand)
  }

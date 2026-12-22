@@ -5,7 +5,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 const offset=new T.Vector3(),axis=new T.Vector3(0,1,0),dummy=new T.Object3D()
 export const fit={x:0,y:0,size:0,roll:0,pitch:0,yaw:0,span:1,unfold:0,seen:false}
 const cameraZ=5/Math.tan(17.5*Math.PI/180)
-let acquired=false,velocity=0,tilt=0,tiltSpeed=0,follow=0,actualDepth=0,missing=0,closedTime=0
+let acquired=false,velocity=0,tilt=0,tiltSpeed=0,follow=0,actualDepth=0,missing=0
 function palmFrame(p){
  const v=p.map(a=>new T.Vector3(a.X,a.Y,a.Z))
  const along=v[9].clone().sub(v[0]).normalize(),across=v[5].clone().sub(v[17]).normalize()
@@ -27,11 +27,11 @@ function palmFrame(p){
 export function attachAR(scene,rig){
  const mask=new T.InstancedMesh(new T.SphereGeometry(1,12,9),new T.MeshBasicMaterial({colorWrite:false,depthWrite:true}),15)
  mask.renderOrder=-50;mask.frustumCulled=false;scene.add(mask)
- return function pose(ar,p,dt,w,h,baseScale,baseY,closed){
+ return function pose(ar,p,dt,w,h,baseScale,baseY){
   mask.count=0;mask.visible=false
   rig.visible=true
   if(!ar){
-   missing=closedTime=0
+   missing=0
    acquired=false;fit.seen=false;fit.unfold=0;follow=0;actualDepth=0;velocity=tilt=tiltSpeed=0
    rig.visible=true;rig.position.set(0,baseY,0);rig.rotation.set(0,0,0);rig.scale.setScalar(baseScale)
    return baseScale
@@ -52,8 +52,7 @@ export function attachAR(scene,rig){
    const span=clamp(.46*dist(p[5],p[17])+.32*dist(p[0],p[9])+.22*dist(p[0],p[5]),h*.038,h*.58)
    const x=.38*p[0].x+.23*p[5].x+.18*p[17].x+.21*p[9].x
    const y=.38*p[0].y+.23*p[5].y+.18*p[17].y+.21*p[9].y
-   closedTime=closed&&frame.open<.35?closedTime+step:0
-   const growth=closedTime>.19?0:.85+.15*smooth(frame.open,.14,.85)
+   const growth=.96+.04*smooth(frame.open,.14,.85)
    if(!acquired){acquired=fit.seen=true;velocity=tilt=tiltSpeed=0}
    follow+=(1-follow)*(1-Math.exp(-step*9))
    const dx=x-fit.x
@@ -70,7 +69,7 @@ export function attachAR(scene,rig){
    fit.yaw+=(frame.yaw-fit.yaw)*f
   }else{
    // Keep the last pose through short gaps, then return to the centered tree.
-   missing+=step;closedTime=0
+   missing+=step
    fit.unfold+=(1-fit.unfold)*f
    if(missing>.32){
     const ease=1-Math.exp(-step*6)
