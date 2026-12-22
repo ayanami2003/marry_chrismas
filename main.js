@@ -1,5 +1,7 @@
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=ar3'
-import {start,stop,detect,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=ar3'
+import {focusArm} from './focus.js'
+import {fit as palmPose} from './ar.js?v=palm4'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=palm4'
+import {start,stop,detect,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=palm4'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -56,7 +58,8 @@ function syncInfo(){
 function mode(ar){
  state.ar=ar;state.hand=null;state.closed=false;state.open=false;state.kick=0;mark()
  document.body.classList.toggle('ar',ar)
- modeButton.hidden=!active;syncInfo()
+ modeButton.hidden=!active;$('#flip').hidden=!ar;syncInfo()
+ if(!ar)focusArm(null)
  modeButton.title=ar?'切换到星空手势':'切换到掌上实景'
  modeButton.setAttribute('aria-label',modeButton.title)
  modeButton.setAttribute('aria-pressed',ar)
@@ -71,11 +74,11 @@ function off(){
  mode(false)
  if(zoomed)closePhoto()
 }
-async function enable(automatic=false){
+async function enable(automatic=false,facing){
  if(active||waiting){off();return}
  const id=++run;waiting=true;button('取消开启',false)
  try{
- await start()
+ await start(facing)
  if(run!==id)return
  active=true;waiting=false;mode(true);button('关闭摄像头',true);lost()
  }catch(e){
@@ -85,13 +88,20 @@ async function enable(automatic=false){
  }
 }
 camera.onclick=()=>enable()
+$('#flip').onclick=async()=>{
+ const old=mirrored?'user':'environment'
+ off()
+ await enable(true,mirrored?'environment':'user')
+ if(!active&&!waiting)await enable(false,old)
+ if(active&&(mirrored?'user':'environment')===old)toast('当前设备没有可切换的镜头')
+}
 modeButton.onclick=()=>{mode(!state.ar);skip()}
 help.onclick=()=>{
  controls.hidden=!controls.hidden;syncInfo()
  help.setAttribute('aria-expanded',!controls.hidden)
 }
 window.addEventListener('pagehide',off)
-$('#replay').onclick=()=>{preview('');replay();mark()}
+$('#replay').onclick=()=>{if(state.ar&&!state.hand)mode(false);preview('');replay();mark()}
 world.onpointerdown=e=>{
  if(down)return
  world.setPointerCapture(e.pointerId);state.drag=true;state.kick=0
@@ -184,15 +194,17 @@ function frame(t){
  const dt=Math.max(0,Math.min(.15,(t-last)/1000));last=t
  let hand=null
  if(active&&!album.open){
- try{hand=detect(t,change,delta=>{if(view.hidden)state.angle+=delta},lost)}
+ try{hand=detect(t,change,delta=>{if(view.hidden&&!state.ar)state.angle+=delta},lost)}
  catch(e){console.error(e);off();toast('摄像头连接已中断，请重新开启')}
  }
+ if(hand&&state.ar&&!palmPose.seen)skip()
  state.hand=hand
  const showTracked=hand&&state.ar
  hand=hand||demoHand(t,innerWidth,innerHeight)
  const cursor=hand?.[8]||pointer
  if(cursor&&!showTracked)aim(cursor.x,cursor.y)
  ready=tick(dt)
+ if(state.ar)focusArm(state.hand,palmPose,mirrored)
  paintHand(hand,hand?null:pointer,t,dt,showTracked)
  requestAnimationFrame(frame)
 }

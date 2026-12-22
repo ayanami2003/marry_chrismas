@@ -53,7 +53,7 @@ export function createDetail(renderer,scene,camera,rig,unit){
   view.copy(camera)
   view.setViewOffset(w,h,x,y,ww,hh)
   view.layers.set(1)
-  unit.value=height/7.45
+  unit.value=height/7.45*rig.scale.x/scale
   renderer.setRenderTarget(target)
   renderer.render(scene,view)
   renderer.setRenderTarget(null)

@@ -1,5 +1,5 @@
-import {createDetail} from './detail.js?v=ar3'
-import {attachAR} from './ar.js?v=ar3'
+import {createDetail} from './detail.js?v=palm4'
+import {attachAR,fit} from './ar.js?v=palm4'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -393,19 +393,31 @@ export function tick(dt){
  state.kick*=Math.exp(-dt*1.25);tree.rotation.y=state.angle
  aurora.visible=!state.ar
  const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY,state.closed)
- u.unit.value=height*renderer.getPixelRatio()*.1*worldScale
- ribbon.material.opacity=(1-smooth(s*3))*smooth(flight*5)*(.88+.11*sin(clock*2))
+ u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
+ const onPalm=state.ar&&fit.seen
+ const unfurl=onPalm?fit.unfold:1
+ if(onPalm&&t>11.75){
+  u.intro.value=1.55+unfurl*10.4
+  const n=clamp((u.intro.value-1.55)/6.55)
+  tube.setDrawRange(0,36*Math.floor(700*arc[Math.floor(n*600)]/arcLength))
+  tree.rotation.y+=.68*(1-unfurl)
+  for(const ring of rings)ring.material.opacity*=unfurl
+ }
+ ribbon.material.opacity=smooth(unfurl*3)*(1-smooth(s*3))*smooth(flight*5)*(.88+.11*sin(clock*2))
  ribbon.visible=s<.34
  star.position.copy(spiral(flight))
+ if(onPalm&&t>11.75){
+  star.position.set(0,-2.3+5.24*smooth(unfurl),0)
+ }
  star.position.y+=.32*smooth((flight-.965)/.035)+.07*sin(clock*3)*(1-smooth(flight*24))
- star.scale.setScalar(Math.max(0,1-s*1.7)*(.99+.078*sin(clock*3)+.35*Math.exp(-((t-8.13)**2)*7)));star.visible=s<.58
+ star.scale.setScalar((1+3.6*(1-unfurl)**2)*Math.max(0,1-s*1.7)*(.99+.078*sin(clock*3)+.35*Math.exp(-((t-8.13)**2)*7)));star.visible=s<.58
  star.rotation.z=.25*sin(clock*1.68)*(1-flight)
  star.rotation.y=.24*sin(clock*1.6)
  for(const mesh of batches.values())mesh.count=0
  for(let {obj,x,y,z,far,at,sz,slots} of balls){
- obj.visible=t>at
+ obj.visible=u.intro.value>at
  if(!obj.visible)continue
- obj.scale.setScalar(sz*smooth((t-at)*2.6)*(1+.034*sin(clock*2+x*13)))
+ obj.scale.setScalar(sz*smooth((u.intro.value-at)*2.6)*(1+.034*sin(clock*2+x*13)))
  obj.position.set(x,y,z).lerp(far,s*s*(3-2*s))
  if(slots){
  obj.updateMatrix()
@@ -420,9 +432,10 @@ export function tick(dt){
  glass.forEach((m,i)=>{m.emissive.copy(m.color);m.emissiveIntensity=.09+.08*sin(clock*2.7+i*1.4)})
  snapshots.forEach(p=>{
  p.position.copy(p.userData.point).lerp(p.userData.far,s)
- p.visible=t>9.8&&(p.position.x*(-sin(state.angle))+p.position.z*cos(state.angle)>-.26||s>.4)
+ p.visible=u.intro.value>9.8&&(p.position.x*(-sin(state.angle))+p.position.z*cos(state.angle)>-.26||s>.4)
  p.scale.setScalar(.59+.34*s)
  })
+ if(!rig.visible){renderer.render(scene,camera);return elapsed>=11.75}
  if(!highRes||!drawDetail(width,height,worldScale,s>.005||state.open)){
    highRes=false;camera.layers.enableAll();renderer.render(scene,camera)
  }

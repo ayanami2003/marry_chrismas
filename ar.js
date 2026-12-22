@@ -1,71 +1,114 @@
 import * as T from './lib/three.mjs'
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const smooth=(n,a,b)=>{const k=clamp((n-a)/(b-a),0,1);return k*k*(3-2*k)}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 const offset=new T.Vector3(),axis=new T.Vector3(0,1,0),dummy=new T.Object3D()
-const fit={x:0,y:0,size:0,roll:0,pitch:0,yaw:0}
+export const fit={x:0,y:0,size:0,roll:0,pitch:0,yaw:0,span:1,unfold:0,seen:false}
 const cameraZ=5/Math.tan(17.5*Math.PI/180)
-let acquired=false
+let acquired=false,velocity=0,tilt=0,tiltSpeed=0,follow=0,actualDepth=0
+function palmFrame(p){
+ const v=p.map(a=>new T.Vector3(a.X,a.Y,a.Z))
+ const along=v[9].clone().sub(v[0]).normalize(),across=v[5].clone().sub(v[17]).normalize()
+ const normal=new T.Vector3().crossVectors(across,along).normalize()
+ if(normal.y<0)normal.negate()
+ const upright=smooth(normal.y,.09,.82)
+ let open=0
+ for(const first of [5,9,13,17]){
+  const proximal=v[first+1].clone().sub(v[first]).normalize()
+  const distal=v[first+3].clone().sub(v[first+1]).normalize()
+  open+=smooth(proximal.dot(distal),-.55,.89)*.25
+ }
+ // A level palm supports the tree on its normal. A vertical palm keeps a gravity bias.
+ const pitch=clamp(.17+normal.z*upright*.46+along.z*.18,-.27,.66)
+ const roll=clamp(-normal.x*upright*.68-along.x*.29,-.58,.58)
+ const yaw=clamp(Math.atan2(across.z,Math.abs(across.x)+.22)*.89+along.x*.68,-1.04,1.04)
+ return {open,pitch,roll,yaw,upright}
+}
 export function attachAR(scene,rig){
- // Depth-only finger proxies allow nearer fingers to pass in front of the rendered tree.
  const mask=new T.InstancedMesh(new T.SphereGeometry(1,12,9),new T.MeshBasicMaterial({colorWrite:false,depthWrite:true}),15)
  mask.renderOrder=-50;mask.frustumCulled=false;scene.add(mask)
- const glow=new T.Mesh(new T.PlaneGeometry(5.7,5.7),new T.ShaderMaterial({
-  transparent:true,depthWrite:false,side:T.DoubleSide,
-  vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec2 v;void main(){float d=length(v);float a=1.-smoothstep(.08,.96,d);
-   vec3 c=mix(vec3(.045,.024,.012),vec3(1.,.62,.21),smoothstep(.2,.7,d));
-   gl_FragColor=vec4(c,.65*a);}`
- }))
- glow.rotation.x=-Math.PI/2;glow.position.y=-2.68;glow.renderOrder=-4;rig.add(glow)
  return function pose(ar,p,dt,w,h,baseScale,baseY,closed){
-  mask.count=0;glow.visible=false;mask.visible=false
+  mask.count=0;mask.visible=false
   if(!ar){
-   acquired=false;rig.position.set(0,baseY,0);rig.rotation.set(0,0,0);rig.scale.setScalar(baseScale)
+   acquired=false;fit.seen=false;fit.unfold=0;follow=0;actualDepth=0;velocity=tilt=tiltSpeed=0
+   rig.visible=true;rig.position.set(0,baseY,0);rig.rotation.set(0,0,0);rig.scale.setScalar(baseScale)
    return baseScale
   }
-  let x=w/2,y=h*.735,size=h*.086*baseScale,roll=0,pitch=.06,yaw=0
+  const step=Math.min(.05,dt),f=1-Math.exp(-step*16)
   if(p){
-   const span=dist(p[5],p[17]),length=dist(p[0],p[9])
-   const palm=clamp(Math.max(span,length*.83),h*.066,h*.5)
-   x=.35*p[0].x+.22*p[5].x+.21*p[17].x+.22*p[9].x
-   y=.35*p[0].y+.22*p[5].y+.21*p[17].y+.22*p[9].y
-   // Keep the tree upright in world space, with a small amount of wrist roll.
-   roll=clamp((p[0].x-p[9].x)/palm*.23,-.28,.28)
-   pitch=clamp(.19+(p[9].z-p[0].z)/palm*.26,.08,.43)
-   yaw=clamp((p[5].z-p[17].z)/palm*.85,-.7,.7)
-   const topMargin=Math.max(44,h*.08)+(x>w*.72||x<w*.2?24:0)
-   size=Math.max(9,Math.min((closed?.138:.34)*palm,h*.106,w*.178,(y-topMargin)/6.45))
-   const palmZ=p[5].z*.25+p[17].z*.25+p[9].z*.2+p[0].z*.3
-   function world(v){
-    const depth=clamp((v.z-palmZ)/palm,-1,1)*size*3.6
-    const factor=(1-depth*10/h/cameraZ)*10/h
-    return new T.Vector3((v.x-w/2)*factor,(h/2-v.y)*factor,depth*10/h)
+   const frame=palmFrame(p)
+   const span=clamp(.46*dist(p[5],p[17])+.32*dist(p[0],p[9])+.22*dist(p[0],p[5]),h*.038,h*.58)
+   const x=.38*p[0].x+.23*p[5].x+.18*p[17].x+.21*p[9].x
+   const y=.38*p[0].y+.23*p[5].y+.18*p[17].y+.21*p[9].y
+   const growth=closed&&frame.open<.55?0:smooth(frame.open,.08,.89)
+   if(!acquired){
+    Object.assign(fit,{x,y,span,yaw:frame.yaw,pitch:frame.pitch,roll:frame.roll})
+    acquired=fit.seen=true;velocity=tilt=tiltSpeed=0
+   }
+   const dx=x-fit.x
+   const snap=1-Math.exp(-step*clamp(37+Math.abs(dx)*.85,37,130))
+   fit.x+=dx*snap;fit.y+=(y-fit.y)*snap
+   fit.span+=(span-fit.span)*f
+   fit.unfold+=(growth-fit.unfold)*(1-Math.exp(-step*(growth>fit.unfold?8:13)))
+   velocity+=((dx/Math.max(.01,step)/w)-velocity)*f
+   // Damped lean of the crown with a stationary pivot at the hand.
+   tiltSpeed+=(-105*tilt-16*tiltSpeed+clamp(velocity*29,-25,25))*step
+   tilt=clamp(tilt+tiltSpeed*step,-.23,.23)
+   fit.pitch+=(frame.pitch-fit.pitch)*f
+   fit.roll+=(frame.roll+tilt-fit.roll)*f
+   fit.yaw+=(frame.yaw-fit.yaw)*f
+   follow+=(1-follow)*(1-Math.exp(-step*11))
+  }else if(fit.seen){
+   acquired=false
+   follow*=Math.exp(-step*9)
+  }else{
+   // Wait for a palm instead of pinning the tree to screen center.
+   rig.visible=false;rig.position.set(0,baseY,0);rig.rotation.set(0,0,0);rig.scale.setScalar(baseScale)
+   return baseScale
+  }
+  rig.visible=follow>.025
+  const near=clamp(fit.span/Math.min(w,h),.045,.49)
+  const depth=clamp(cameraZ*(1-.18/near),-8,5.8)
+  actualDepth+=(depth-actualDepth)*f
+  const perspective=1-actualDepth/cameraZ
+  const heightLimit=Math.max(h*.19,fit.y-h*.054)
+  const natural=fit.span*(.32+.032*fit.unfold)
+  // Soft limits retain changes in apparent distance as the tree approaches the lens.
+  const limit=Math.min(h*.75,w*.92,heightLimit*.96)/6
+  const extent=natural/Math.pow(1+(natural/limit)**5,.2)
+  fit.size=Math.max(1.5,extent*(.135+.865*fit.unfold)*follow)
+  const screen=fit.size*10/h,s=screen*perspective
+  rig.scale.setScalar(s)
+  rig.rotation.set(fit.pitch,fit.yaw,fit.roll,'ZXY')
+  offset.set(0,-2.68*s,0).applyQuaternion(rig.quaternion)
+  rig.position.set((fit.x-w*.5)*10/h*perspective,(h*.5-fit.y)*10/h*perspective,actualDepth).sub(offset)
+  if(p&&fit.unfold>.16){
+   const palmZ=p[5].z*.23+p[17].z*.18+p[9].z*.21+p[0].z*.38
+   const world=a=>{
+    const z=actualDepth+clamp((a.z-palmZ)/fit.span,-1,1)*s*4
+    const k=(1-z/cameraZ)*10/h
+    return new T.Vector3((a.x-w/2)*k,(h/2-a.y)*k,z)
    }
    for(const first of [1,5,9,13,17]){
+    // Only fingers bent forward from the palm plane can occlude the tree.
+    // Absolute landmark Z alone also moves when the entire hand tilts.
+    const tip=p[first+3],knuckle=p[first],mid=p[first+1]
+    const u=new T.Vector3(mid.X-knuckle.X,mid.Y-knuckle.Y,mid.Z-knuckle.Z).normalize()
+    const v=new T.Vector3(tip.X-mid.X,tip.Y-mid.Y,tip.Z-mid.Z).normalize()
+    if(u.dot(v)>.78||tip.Z-knuckle.Z<.014||tip.z-knuckle.z<fit.span*.18)continue
     for(let i=first;i<first+3;i++){
      const a=p[i],b=p[i+1]
-     if(closed||Math.min(a.z,b.z)-palmZ<palm*.16)continue
+     if((a.z+b.z)*.5-palmZ<fit.span*.185)continue
      const start=world(a),end=world(b)
-     const radius=palm*(first===1?.086:.065)*10/h
+     const radius=fit.span*(first===1?.103:.078)*10/h*perspective
      dummy.position.lerpVectors(start,end,.5)
-     dummy.scale.set(radius,start.distanceTo(end)*.5+radius*.7,radius)
+     dummy.scale.set(radius,start.distanceTo(end)*.5+radius*.73,radius)
      dummy.quaternion.setFromUnitVectors(axis,end.sub(start).normalize())
      dummy.updateMatrix();mask.setMatrixAt(mask.count++,dummy.matrix)
     }
    }
    mask.visible=mask.count>0;mask.instanceMatrix.needsUpdate=true
-   glow.visible=true
   }
-  const f=1-Math.exp(-dt*(p?24:4.5))
-  if(!acquired){Object.assign(fit,{x,y,size,roll,pitch,yaw});acquired=true}
-  fit.x+=(x-fit.x)*f;fit.y+=(y-fit.y)*f
-  fit.size+=(size-fit.size)*(1-Math.exp(-dt*10))
-  fit.pitch+=(pitch-fit.pitch)*f;fit.roll+=(roll-fit.roll)*f;fit.yaw+=(yaw-fit.yaw)*f
-  const s=fit.size*10/h
-  rig.scale.setScalar(s)
-  rig.rotation.set(fit.pitch,fit.yaw,fit.roll,'ZXY')
-  offset.set(0,-2.65*s,0).applyQuaternion(rig.quaternion)
-  rig.position.set((fit.x-w*.5)*10/h,(h*.5-fit.y)*10/h,0).sub(offset)
-  return s
+  return screen
  }
 }

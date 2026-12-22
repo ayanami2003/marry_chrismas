@@ -7,8 +7,8 @@ onmessage=async ({data:{frame,t}})=>{
    detector=await createDetector()
    postMessage({ready:true})
   }else{
-   const points=detector.detectForVideo(frame,t).landmarks[0]
-   postMessage({points,t})
+   const detected=detector.detectForVideo(frame,t)
+   postMessage({points:detected.landmarks[0],world:detected.worldLandmarks[0],t})
   }
  }catch(error){postMessage({error:String(error)})}
  finally{frame?.close()}

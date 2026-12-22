@@ -13,7 +13,7 @@ async function fallback(token){
 function setup(token){
  try{
  if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('fallback')
- const w=worker=new Worker(new URL('./tracker.js',import.meta.url))
+ const w=worker=new Worker(new URL('./tracker.js?v=palm4',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)
@@ -29,13 +29,19 @@ function setup(token){
  w.postMessage({})
  }catch{fallback(token)}
 }
-export async function start(){
+export let mirrored=true
+export const mobile=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches
+export async function start(facing=mobile?'environment':'user'){
  if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported')
  const token=++session
  const capture=await navigator.mediaDevices.getUserMedia({video:{
-  facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60},resizeMode:{ideal:'none'}
+  facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}
  },audio:false})
  if(token!==session){capture.getTracks().forEach(t=>t.stop());return}
+ const track=capture.getVideoTracks()[0]
+ const actual=track.getSettings().facingMode
+ mirrored=actual?actual==='user':facing==='user'
+ video.style.transform=mirrored?'scaleX(-1)':'none'
  stream=capture;video.srcObject=stream;video.hidden=false
  await video.play()
  if(token===session)setup(token)
@@ -47,14 +53,14 @@ export function stop(){
  pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;lastFrame=-1
 }
 function send(t){
- if(!ready||pendingFrame||t-lastTime<(worker?25:53)||video.readyState<2||video.currentTime===lastFrame)return
+ if(!ready||pendingFrame||t-lastTime<(worker?22:53)||video.readyState<2||video.currentTime===lastFrame)return
  lastTime=t;lastFrame=video.currentTime
  // Downsample only the detector input. The visible camera stream is untouched.
  const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight))
  const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale)
  if(analysis.width!==w||analysis.height!==h){analysis.width=w;analysis.height=h}
  ctx2.drawImage(video,0,0,w,h)
- if(local){result={points:local.detectForVideo(analysis,t).landmarks[0],t};return}
+ if(local){const data=local.detectForVideo(analysis,t);result={points:data.landmarks[0],world:data.worldLandmarks[0],t};return}
  pendingFrame=true
  const dest=worker,token=session
  createImageBitmap(analysis).then(frame=>{
@@ -75,7 +81,7 @@ export function detect(t,change,pan,missing){
  if(!stream?.active||fail)throw fail||Error('camera ended')
  send(t)
  if(result){
-  const {points,t:timestamp}=result;result=null
+  const {points,world,t:timestamp}=result;result=null
   if(points){
    lostAt=t
    const w=innerWidth,h=innerHeight,ratio=video.videoWidth/video.videoHeight
@@ -83,21 +89,37 @@ export function detect(t,change,pan,missing){
    const sx=Math.max(w,h*ratio),sy=sx/ratio
    const center=(points[9].x+points[0].x)*.5
    if(previousX!==undefined){
-    const delta=previousX-center
+    const delta=(previousX-center)*(mirrored?1:-1)
     if(Math.abs(delta)>.003&&Math.abs(delta)<.18&&value!=='pinch')pan(delta*3.3)
    }
    previousX=center
-   target=points.map(({x,y,z})=>({x:w*.5+(.5-x)*sx,y:h*.5+(y-.5)*sy,z:-z*sx}))
+   const next=points.map(({x,y,z},i)=>({
+    x:w*.5+(mirrored?.5-x:x-.5)*sx,y:h*.5+(y-.5)*sy,z:-z*sx,
+    X:(mirrored?-1:1)*world[i].x,Y:-world[i].y,Z:-world[i].z
+   }))
+   // Compensate the short frame transfer and inference delay for the palm as a whole.
+   if(target&&timestamp>target.time&&timestamp-target.time<110){
+    const delta=timestamp-target.time
+    for(let axis of ['x','y']){
+     let movement=0
+     for(let i of [0,5,9,13,17])movement+=(next[i][axis]-target[i][axis])/5
+     const speed=Math.abs(movement)/delta
+     next[axis]=speed>.1&&speed<2.8?movement*Math.min(.85,(t-timestamp+10)/delta):0
+    }
+   }
+   next.time=timestamp;target=next
    if(value!==pending){pending=value;since=timestamp}
    if(value!==stable&&timestamp-since>78){stable=value;change(value,target[8])}
   }
  }
- if(target&&t-lostAt>340){target=hand=null;previousX=undefined;stable=pending='';missing()}
+ if(target&&t-lostAt>200){target=hand=null;previousX=undefined;stable=pending='';missing()}
  if(!target)return null
  if(!hand)hand=target.map(v=>({...v}))
  for(let i=0;i<hand.length;i++){
-  const p=hand[i],q=target[i],alpha=Math.min(.92,.27+dist(p,q)/42)
-  p.x+=(q.x-p.x)*alpha;p.y+=(q.y-p.y)*alpha;p.z+=(q.z-p.z)*.42
+  const p=hand[i],q=target[i],alpha=Math.min(.96,.31+dist(p,q)/32)
+  const k=Math.max(0,1-(t-lostAt)/65)
+  p.x+=(q.x+(target.x||0)*k-p.x)*alpha;p.y+=(q.y+(target.y||0)*k-p.y)*alpha;p.z+=(q.z-p.z)*.55
+  for(const key of ['X','Y','Z'])p[key]+=(q[key]-p[key])*.49
  }
  return hand
 }

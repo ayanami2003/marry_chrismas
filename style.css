@@ -67,3 +67,9 @@ body:has(#help[aria-expanded=true]) .greeting{visibility:hidden}
 .demoControls{display:grid;grid-template-columns:repeat(4,max-content);row-gap:11px;padding-bottom:12px}
 .ar #mode svg{filter:drop-shadow(0 0 5px #ffdd66)}
 @media(max-height:450px){.demoControls{bottom:42px}}
+video{transition:filter .18s ease}
+#fore{pointer-events:none}
+body:not(.ar) #fore{display:none}
+#flip{width:44px;height:44px;color:var(--gold);background:#06112899;backdrop-filter:blur(12px);border:1px solid #ffdf965e;border-radius:50%}
+@media(pointer:coarse){.ar .brand{display:none}.ar header{justify-content:flex-end}.ar .tools{gap:9px}}
+@media(max-height:470px){#flip{width:34px;height:34px}}
