@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星愿圣诞树 · Starry Noël</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='27'%3E🎄%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+<canvas id="sky"></canvas><canvas id="world" aria-label="3D 粒子圣诞树，拖动旋转，点击切换聚散"></canvas><canvas id="magic"></canvas>
+<div id="shading"></div>
+<div class="greeting"><i></i>Merry Christmas<i></i></div>
+<header>
+<div class="brand"><svg viewBox="-26 -26 52 52"><g id="branch"><path d="M0 0V-24M-6-18L0-12 6-18M-4-22L0-18 4-22M-7-4L0-9 7-4"/><circle cy="-24" r="1"/></g><use href="#branch" transform="rotate(60)"/><use href="#branch" transform="rotate(120)"/><use href="#branch" transform="rotate(180)"/><use href="#branch" transform="rotate(240)"/><use href="#branch" transform="rotate(300)"/></svg>
+<div>星愿圣诞树<small>STARRY NOËL</small></div></div>
+<div class="tools">
+<button id="replay" title="重播开场" aria-label="重播开场"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button>
+<button id="album" aria-label="我的相册" title="添加照片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.6"/><path d="M4 18l5-5 3 3 5-6 4 5"/></svg><span>相册</span></button>
+<button id="music" title="播放音乐" aria-label="播放音乐" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></svg></button>
+<button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5"/></svg></button>
+</div>
+</header>
+<div id="status" hidden aria-live="polite"></div>
+<div class="dock">
+<div class="actions">
+<button data-mode="fist" aria-pressed="true" title="点击演示握拳">
+<svg viewBox="0 0 36 36"><path d="M10 32v-3C7 26 5 24 5 20v-6c0-5 6-5 6-1V9c0-5 6-5 6-1V7c0-5 6-5 6 0v2c0-4 6-4 6 0v12c0 4-3 6-4 8v3zM11 13v2m6-7v7m6-6v6a3 3 0 0 0 6 0m-12 0a3 3 0 0 0 6 0M5 20c0-3 2-5 5-5h7c0 4-2 5-6 5 3 1 5 3 5 5"/></svg>握拳聚合</button>
+<button data-mode="open" aria-pressed="false" title="点击演示张手">
+<svg viewBox="0 0 36 36"><path d="M14 32c-3-4-5-4-7-9L3 16q1-4 5 0l3 4L8 8q0-4 4-2l4 10-1-12q2-4 4-1l2 13 1-11q3-3 4 1l-1 11 3-7q4-2 4 2l-3 12q-1 5-4 8zM11 20q6-1 8 5"/></svg>张手散开</button>
+<button id="camera"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4z"/></svg><span>开启手势</span></button>
+<button data-mode="wave" title="点击演示挥手">
+<svg viewBox="0 0 36 36"><path d="M17 32c-5-2-9-8-13-11q-1-4 3-3l6 4-6-11q0-4 4-2l6 9-5-12q1-4 4-1l5 11-3-10q2-3 4 0l4 11-1-7q2-3 4 1l2 11c1 7-7 13-14 10zM4 13Q2 7 7 4M2 9q0-4 3-7M28 3q5 2 5 6M33 2l2 3"/></svg>挥手旋转</button>
+<button data-mode="pinch" title="捏合放大照片或点亮星星">
+<svg viewBox="0 0 36 36"><path d="M14 32c-2-4-6-6-8-9l-3-6c0-2 3-3 5-1l5 5 1-5q2-4 6-1l2 2q3-3 6 1l3 3q2 4-4 11zM13 20l-1-9-4-3q-3-4 2-4l7 3 4 9M20 15l2 5m5-3 1 4M5 9l-2 1m7 2H8"/></svg><span id="pinchText">捏合许愿</span></button>
+</div>
+<div id="hint">点击图标预览手势<span>·</span>拖动旋转<span>·</span>轻点画面切换聚散</div>
+</div>
+<div id="toast" hidden role="status"></div>
+<dialog id="gallery">
+<div class="row"><h2>星光相册</h2><button id="close" aria-label="关闭">×</button></div>
+<p>将照片挂上圣诞树，捏合手指或点击照片放大。照片只在本次页面中显示，最多 12 张。</p>
+<div id="photos"></div>
+<input type="file" accept="image/*" multiple hidden id="files"><button id="pick">＋ 添加照片</button>
+</dialog>
+<div id="focus" hidden tabindex="0" role="button" aria-label="收起照片"><img alt="圣诞相片"><span>松开手指或轻点收起</span></div>
+<video muted playsinline hidden></video>
+</main>
+<script type="module" src="main.js"></script>
+</body></html>
