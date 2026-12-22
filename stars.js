@@ -13,6 +13,15 @@ export function starField(scene,air){
   p.push(x*depth*.631,y*depth*.631,15.86-depth)
   ids.push(r(),r(),r(),-1)
  }
+ // The galaxy floats in a deeper field that extends past both edges of
+ // the disc. Faint clusters fill the sky beyond the arms on tall phones.
+ for(let i=0;i<5400;i++){
+  const depth=26+25*r(),x=(r()-.5)*1.72
+  const band=r()<.5?-.32:.38
+  const y=band+.22*x+.08*Math.sin(5*x+band*4)+(r()+r()+r()-1.5)*.19
+  p.push(x*depth*.631,y*depth*.631,15.86-depth)
+  ids.push(r(),r(),r(),-2)
+ }
  for(let i=0;i<118;i++){
   p.push(0,0,-7)
   ids.push(.9,.88,.1,i/118)
@@ -28,6 +37,7 @@ export function starField(scene,air){
   varying vec3 tint;
   varying float light,flare;
   void main(){
+   if(seed.w< -1.5&&spread<.04){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
    vec3 p=position;
    float phase=seed.y*89.;
    float flick=.5+.5*sin(phase+time*(.7+2.*seed.z));
@@ -52,7 +62,13 @@ export function starField(scene,air){
    }
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    float y=gl_Position.y/gl_Position.w;
-   light*=mix(smoothstep(-.34,.16,y),.42+.58*smoothstep(-.34,.56,y),live);
+   float sky=mix(smoothstep(-.34,.16,y),.42+.58*smoothstep(-.34,.56,y),live);
+   light*=mix(sky,.76+.18*smoothstep(.1,.95,abs(y)),spread);
+   if(seed.w< -1.5){
+    side*=.63;
+    light*=.63*smoothstep(.04,.97,spread);
+    tint=mix(vec3(.37,.58,1.),tint,.58);
+   }
    light*=.81+.66*spread;
    gl_PointSize=max(1.,resolution*side);
   }`,

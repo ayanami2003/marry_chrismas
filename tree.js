@@ -1,10 +1,10 @@
-import {mountGalaxy,stellarOrbit} from './galaxy.js?v=live8b'
-import {qualityController} from './quality.js?v=live8b'
+import {mountGalaxy,stellarOrbit} from './galaxy.js?v=live9'
+import {qualityController} from './quality.js?v=live9'
 import {embers} from './sparks.js'
 import {glowBlend} from './light.js'
-import {air,illumination} from './air.js?v=live8b'
-import {createDetail} from './detail.js?v=live8b'
-import {attachAR,fit} from './ar.js?v=live8b'
+import {air,illumination} from './air.js?v=live9'
+import {createDetail} from './detail.js?v=live9'
+import {attachAR,fit} from './ar.js?v=live9'
 import * as T from './lib/three.mjs'
 import {random,paintSky} from './sky.js?v=live6'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
@@ -97,6 +97,7 @@ void main(){
     hue=mix(hue,starlight,f);
     float alpha=(.26+.36*phase+.16*flicker)*(.57+.43*smoothstep(.0,.65,rim));
     if(kind==3.)alpha=.11;
+    alpha*=1.-.8*smoothstep(5.34,6.,rim);
     a=mix(a,alpha,f)*(1.+sin(f*3.14159)*.65);
     if(f>.61&&kind==0.&&phase>.98)kind=2.;
    }
@@ -468,7 +469,7 @@ export function tick(dt){
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
  updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z,s)
  const onPalm=state.ar&&fit.seen
- u.pixels.value=renderer.domElement.height*Math.pow(Math.min(2.25,Math.max(1,width/height)),.8)
+ u.pixels.value=renderer.domElement.width*.73/Math.sqrt(Math.max(1,width/height))
  galaxy(width,height,dt,state.discTurn,state.discTilt)
  const unfurl=onPalm?fit.unfold:1
  if(onPalm&&t>11.75){

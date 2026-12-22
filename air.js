@@ -1,4 +1,4 @@
-import {starField} from './stars.js?v=live8b'
+import {starField} from './stars.js?v=live9'
 import {glowBlend} from './light.js'
 import * as T from './lib/three.mjs'
 import {random} from './sky.js'
@@ -66,7 +66,7 @@ export function air(scene,camera,lights){
  starField(scene,uniforms)
  const snow=new T.Points(geo,new T.ShaderMaterial({
   uniforms,transparent:true,depthWrite:false,...glowBlend,
-  vertexShader:`attribute vec4 opt;uniform float time,resolution,focus;uniform vec2 drift;
+  vertexShader:`attribute vec4 opt;uniform float time,resolution,focus,spread;uniform vec2 drift;
   varying float softness,strength;varying vec3 tint;
   void main(){
     vec3 p=position;
@@ -84,7 +84,7 @@ export function air(scene,camera,lights){
     vec2 ndc=gl_Position.xy/gl_Position.w;
     float edge=smoothstep(.34,.93,length(ndc));
     gl_PointSize=clamp((radius+.23*softness*softness)*resolution*1.586/depth,1.,resolution*.12);
-    strength=mix(.13+flick*.6,.36+flick*.37,light)*mix(1.,.2,softness)*mix(1.,edge,light);
+    strength=mix(.13+flick*.6,.36+flick*.37,light)*mix(1.,.2,softness)*mix(1.,edge,light)*(1.-.7*spread);
    }`,
   fragmentShader:`varying float softness,strength;varying vec3 tint;
    void main(){

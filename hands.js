@@ -1,5 +1,5 @@
-import {gesture,gestureSequence} from './gestures.js?v=live8b'
-import {createDetector,prepare,progress} from './detector.js?v=live8b'
+import {gesture,gestureSequence} from './gestures.js?v=live9'
+import {createDetector,prepare,progress} from './detector.js?v=live9'
 const sequence=gestureSequence()
 const video=document.querySelector('video')
 const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
@@ -34,7 +34,7 @@ async function fallback(token,standard=false){
 async function setup(token){
  try{
  if(!window.Worker||!window.OffscreenCanvas||(!apple&&!window.createImageBitmap))throw Error('fallback')
- const w=worker=new Worker(new URL('./tracker.js?v=live8b',import.meta.url))
+ const w=worker=new Worker(new URL('./tracker.js?v=live9',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(session)
