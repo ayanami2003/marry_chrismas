@@ -210,7 +210,7 @@ const foliage=new T.Mesh(branches,new T.ShaderMaterial({
  void main(){
  vec3 p=position;
  float growth=smoothstep(.025,.2,(intro-1.55)/6.55-(p.y+2.4)/5.34);
- float expand=1.-smoothstep(.02,.55,spread);
+ float expand=1.-smoothstep(.035,.48,spread);
  float layer=clamp((2.98-p.y)/5.5,.0,1.);
  vec4 mv=modelViewMatrix*vec4(p,1.);
  vec3 normal=normalize(normalMatrix*normalize(vec3(p.x,.18+.43*layer,p.z)));
@@ -218,7 +218,12 @@ const foliage=new T.Mesh(branches,new T.ShaderMaterial({
  float scallop=.68+.29*cos(2.7*p.y)+.18*sin(5.*p.z+p.x);
  float rim=pow(1.-abs(dot(normal,normalize(-mv.xyz))),2.);
  vec3 warm=vec3(1.,.55,.19)*pow(max(0.,cos(12.*p.y+8.*p.z+4.*p.x)),12.);
- tone=(pigment*(.55+scallop*.47+direct*.41)*ambient+rim*vec3(.024,.075,.096)+warm*pigment*.59)*growth*expand;
+ float crown=clamp(length(p.xz)/(.22+2.1*layer),0.,1.);
+ float shade=.42+.58*crown*crown;
+ vec3 needles=pigment*(.45+scallop*.5+direct*.64)*ambient*shade;
+ vec3 frost=vec3(.046,.11,.16)*rim*crown;
+ tone=(needles+frost+warm*pigment*.77)*growth*expand;
+ p.xz*=1.+.25*(1.-expand);
  p.xz*=.92+.08*growth;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  if(growth*expand<.095)gl_Position=vec4(2.,2.,2.,1.);
@@ -272,12 +277,13 @@ for(let j=0;j<2600;j++){
  let a=r()*tau,b=rand()*Math.PI,d=r()**.28*4
  fire.add(0,1.85,0,[gold,cream,red,blue,white][j%5],.04+.12*r(),7,1,[d*cos(b)*sin(a),d*sin(b),d*cos(b)*cos(a)])
 }
-dust.draw(tree);ground.draw(rig);snow.draw(scene);fire.draw(rig)
+dust.draw(tree)
+const baseDust=ground.draw(rig),blizzard=snow.draw(scene),fireworks=fire.draw(rig)
 const sparks=embers(rig,uniforms)
 const trunk=new T.Mesh(new T.CylinderGeometry(.07,.174,4.85,16),new T.MeshStandardMaterial({color:0x45251b,roughness:.94}))
 trunk.position.y=-.17;tree.add(trunk)
 const balls=[],snapshots=[],lights=[]
-const sphere=new T.SphereGeometry(1,28,20),cap=new T.CylinderGeometry(.24,.28,.27,10)
+const sphere=new T.SphereGeometry(1,22,16),cap=new T.CylinderGeometry(.24,.28,.27,10)
 const metal=new T.MeshStandardMaterial({color:0xffd180,metalness:.42,roughness:.28})
 const glass=[0x009758,0xd01127,0xffbd46,0x00a961].map(color=>new T.MeshStandardMaterial({color,roughness:.21,metalness:.32}))
 scene.add(new T.HemisphereLight(0xfff1dd,0x503565,1.28))
@@ -413,7 +419,7 @@ export function tick(dt){
  tube.setDrawRange(0,36*count)
  rings.forEach((plane,i)=>{
  const age=t-9.84-i*1.27,progress=(age%3.81)/3.81
- plane.visible=age>=0
+ plane.visible=age>=0&&state.spread<.97
  plane.scale.setScalar(.28+progress*3.94)
  plane.material.opacity=.62*Math.sin(Math.PI*progress)*(1-progress)*(1-state.spread)
  })
@@ -425,6 +431,7 @@ export function tick(dt){
  state.kick*=Math.exp(-dt*1.25);tree.rotation.y=state.angle
  tree.rotation.x=(state.elevation||0)+smooth(s)*.64
  tree.rotation.z=smooth(s)*(-.24+.09*sin(clock*.42))
+ foliage.visible=s<.39&&t>1.55
  aurora.visible=!state.ar
  const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
@@ -438,7 +445,10 @@ export function tick(dt){
   tree.rotation.y+=.68*(1-unfurl)
   for(const ring of rings)ring.material.opacity*=unfurl
  }
- sparks.visible=state.ar&&u.intro.value>9
+ sparks.visible=state.ar&&u.intro.value>9&&s<.97
+ baseDust.visible=s<.94&&u.intro.value>9.25
+ fireworks.visible=u.burst.value<1.82
+ blizzard.visible=!state.ar
  trunk.visible=u.intro.value>8.1&&s<.09
  ribbon.material.opacity=smooth(unfurl*3)*(1-smooth(s*3))*smooth(flight*5)*(.88+.11*sin(clock*2))
  ribbon.visible=s<.34
@@ -453,7 +463,7 @@ export function tick(dt){
  const ornaments=1-smooth((s-.06)/.62)
  for(const mesh of batches.values())mesh.count=0
  for(let {obj,x,y,z,far,at,sz,slots} of balls){
- obj.visible=u.intro.value>at
+ obj.visible=ornaments>.02&&u.intro.value>at
  if(!obj.visible)continue
  obj.scale.setScalar(sz*ornaments*smooth((u.intro.value-at)*2.6)*(1+.034*sin(clock*2+x*13)))
  const swing=.026*Math.sin(clock*1.86+z*8)*(1+Math.abs(fit.roll)*2.)
@@ -465,7 +475,8 @@ export function tick(dt){
  }
  }
  for(const mesh of batches.values()){
- mesh.instanceMatrix.needsUpdate=true
+ mesh.visible=mesh.count>0
+ if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
  }
  brass.emissiveIntensity=.8+.63*sin(clock*2.3)
  snowMaterial.opacity=.84+.16*sin(clock*2.8)
