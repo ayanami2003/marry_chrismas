@@ -1,5 +1,5 @@
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js'
-import {start,stop,detect,paintHand,sizeCanvas,demoHand,preview} from './hands.js'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=ar2'
+import {start,stop,detect,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=ar2'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),hint=$('#hint'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -20,8 +20,16 @@ function focusPhoto(i,gesture){
 }
 view.onclick=closePhoto
 function change(mode,point){
- skip()
  const live=!!point
+ if(live&&state.ar){
+  state.closed=mode==='fist'
+  if(zoomed&&mode!=='pinch')closePhoto()
+  if(mode!=='pinch'){
+   if(mode==='open'||mode==='fist'){state.open=false;mark()}
+   return
+  }
+ }
+ skip()
  if(live)status.textContent=({fist:'握拳 · 聚合',open:'张手 · 散开',wave:'挥手 · 旋转',pinch:photos.length?'捏合 · 聚焦':'捏合 · 许愿'})[mode]
  else preview(mode)
  if(mode!=='pinch'&&zoomed)closePhoto()
@@ -35,31 +43,50 @@ function change(mode,point){
 }
 for(let el of document.querySelectorAll('[data-mode]'))el.onclick=()=>change(el.dataset.mode)
 function lost(){
+ state.hand=null;state.closed=false
  status.textContent='请在镜头前举起一只手'
  if(zoomed)closePhoto()
 }
+const modeButton=$('#mode'),help=$('#help'),controls=$('.demoControls')
+function mode(ar){
+ state.ar=ar;state.hand=null;state.closed=false;state.open=false;state.kick=0;mark()
+ document.body.classList.toggle('ar',ar)
+ modeButton.hidden=!active
+ modeButton.title=ar?'切换到星空手势':'切换到掌上实景'
+ modeButton.setAttribute('aria-label',modeButton.title)
+ modeButton.setAttribute('aria-pressed',ar)
+ $('#pinchText').textContent=photos.length?'捏合聚焦':'捏合许愿'
+}
+function button(label,on){
+ camera.title=label;camera.setAttribute('aria-label',label)
+ camera.setAttribute('aria-pressed',on);$('#camera span').textContent=label
+}
 function off(){
- run++;stop();waiting=false;active=false;status.hidden=true;$('#camera span').textContent='开启手势';hint.innerHTML=initial
+ run++;stop();waiting=false;active=false;status.hidden=true;button('开启手势',false)
+ mode(false)
  if(zoomed)closePhoto()
 }
-camera.onclick=async()=>{
+async function enable(automatic=false){
  if(active||waiting){off();return}
- let id=++run;waiting=true;status.hidden=false;status.textContent='正在准备摄像头和手势模型…'
- $('#camera span').textContent='取消开启'
- hint.textContent='仅在本机识别手势，摄像头画面不会上传'
+ const id=++run;waiting=true;button('取消开启',false)
  try{
  await start()
  if(run!==id)return
- active=true;waiting=false;$('#camera span').textContent='关闭手势';lost()
- hint.textContent='手掌面向镜头 · 左右移动旋转 · 拇指与食指捏合'
+ active=true;waiting=false;mode(true);button('关闭摄像头',true);lost()
  }catch(e){
  if(run!==id)return
- off();console.error(e)
- toast(e.name==='NotAllowedError'?'摄像头权限未开启，可点击下方图标体验':e.name==='NotFoundError'?'未检测到摄像头，可点击下方图标体验':'摄像头或模型未能启动，请用最新版浏览器打开在线网址重试')
+ off()
+ if(!automatic)toast(e.name==='NotAllowedError'?'请允许摄像头权限':e.name==='NotFoundError'?'未检测到摄像头':'无法开启摄像头')
  }
 }
+camera.onclick=()=>enable()
+modeButton.onclick=()=>{mode(!state.ar);skip()}
+help.onclick=()=>{
+ controls.hidden=!controls.hidden
+ help.setAttribute('aria-expanded',!controls.hidden)
+}
 window.addEventListener('pagehide',off)
-$('#replay').onclick=()=>{if(active||waiting)off();preview('');replay();mark()}
+$('#replay').onclick=()=>{preview('');replay();mark()}
 world.onpointerdown=e=>{
  if(down)return
  world.setPointerCapture(e.pointerId);state.drag=true;state.kick=0
@@ -155,11 +182,15 @@ function frame(t){
  try{hand=detect(t,change,delta=>{if(view.hidden)state.angle+=delta},lost)}
  catch(e){console.error(e);off();toast('摄像头连接已中断，请重新开启')}
  }
+ state.hand=hand
+ const showTracked=hand&&state.ar
  hand=hand||demoHand(t,innerWidth,innerHeight)
  const cursor=hand?.[8]||pointer
- if(cursor)aim(cursor.x,cursor.y)
+ if(cursor&&!showTracked)aim(cursor.x,cursor.y)
  ready=tick(dt)
- paintHand(hand,hand?null:pointer,t,dt)
+ paintHand(hand,hand?null:pointer,t,dt,showTracked)
  requestAnimationFrame(frame)
 }
 fit();last=performance.now();requestAnimationFrame(frame)
+
+enable(true)

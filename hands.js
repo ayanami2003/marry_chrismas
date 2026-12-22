@@ -1,24 +1,66 @@
+import {createDetector} from './detector.js'
 const video=document.querySelector('video')
-let model,stream,session=0,loaded,lastTime=0,lastFrame=-1,hand,lostAt=0,stable='',pending='',since=0,previousX,glide=0
-async function init(){
- const {FilesetResolver,HandLandmarker}=await import('./lib/vision_bundle.mjs')
- const wasm=await FilesetResolver.forVisionTasks(new URL('./lib/wasm',location.href).href)
- return HandLandmarker.createFromOptions(wasm,{baseOptions:{modelAssetPath:new URL('./lib/hands.task',location.href).href},runningMode:'VIDEO',numHands:1,minHandPresenceConfidence:.55,minTrackingConfidence:.5})
+const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
+let stream,session=0,worker,local,ready=false,pendingFrame=false,result,fail,initializing
+let hand,target,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,previousX
+async function fallback(token){
+ if(token!==session)return
+ worker?.terminate();worker=null;pendingFrame=false;ready=false
+ try{const detector=await createDetector()
+ if(token===session){local=detector;ready=true}else detector.close()
+ }catch(e){if(token===session)fail=e}
+}
+function setup(token){
+ try{
+ if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('fallback')
+ const w=worker=new Worker(new URL('./tracker.js',import.meta.url))
+ function retry(e){
+  if(w!==worker)return
+  clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)
+ }
+ w.onerror=retry
+ w.onmessage=({data})=>{
+  if(w!==worker)return
+  if(data.error)return retry(data.error)
+  if(data.ready){clearTimeout(initializing);ready=true;return}
+  result=data;pendingFrame=false
+ }
+ initializing=setTimeout(()=>retry('timeout'),45000)
+ w.postMessage({})
+ }catch{fallback(token)}
 }
 export async function start(){
- if(!navigator.mediaDevices?.getUserMedia)throw Error("unsupported")
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported')
  const token=++session
- const capture=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})
+ const capture=await navigator.mediaDevices.getUserMedia({video:{
+  facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60},resizeMode:{ideal:'none'}
+ },audio:false})
  if(token!==session){capture.getTracks().forEach(t=>t.stop());return}
- stream=capture;video.srcObject=stream
+ stream=capture;video.srcObject=stream;video.hidden=false
  await video.play()
- loaded??=init().catch(e=>{loaded=null;throw e})
- const detector=await loaded
- if(token===session)model=detector
+ if(token===session)setup(token)
 }
 export function stop(){
- session++;stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;stream=null;model=null
- hand=null;stable='';previousX=undefined;pending='';glide=0;lastFrame=-1
+ session++;clearTimeout(initializing)
+ stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;stream=null
+ worker?.terminate();worker=null;local?.close();local=null
+ pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;lastFrame=-1
+}
+function send(t){
+ if(!ready||pendingFrame||t-lastTime<(worker?25:53)||video.readyState<2||video.currentTime===lastFrame)return
+ lastTime=t;lastFrame=video.currentTime
+ // Downsample only the detector input. The visible camera stream is untouched.
+ const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight))
+ const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale)
+ if(analysis.width!==w||analysis.height!==h){analysis.width=w;analysis.height=h}
+ ctx2.drawImage(video,0,0,w,h)
+ if(local){result={points:local.detectForVideo(analysis,t).landmarks[0],t};return}
+ pendingFrame=true
+ const dest=worker,token=session
+ createImageBitmap(analysis).then(frame=>{
+  if(dest!==worker){frame.close();return}
+  dest.postMessage({frame,t},[frame])
+ }).catch(()=>fallback(token))
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function gesture(p){
@@ -30,34 +72,33 @@ function gesture(p){
  return 'wave'
 }
 export function detect(t,change,pan,missing){
- if(!model)return hand
- if(!stream.active)throw Error('camera ended')
- if(t-lastTime<42||video.readyState<2||video.currentTime===lastFrame)return hand
- lastTime=t;lastFrame=video.currentTime
- const points=model.detectForVideo(video,t).landmarks[0]
- if(!points){
- if(hand&&t-lostAt>250){hand=null;previousX=undefined;stable=pending='';glide=0;missing()}
- return hand
+ if(!stream?.active||fail)throw fail||Error('camera ended')
+ send(t)
+ if(result){
+  const {points,t:timestamp}=result;result=null
+  if(points){
+   lostAt=t
+   const w=innerWidth,h=innerHeight,ratio=video.videoWidth/video.videoHeight
+   const value=gesture(points.map(p=>({x:(1-p.x)*ratio,y:p.y})))
+   const sx=Math.max(w,h*ratio),sy=sx/ratio
+   const center=(points[9].x+points[0].x)*.5
+   if(previousX!==undefined){
+    const delta=previousX-center
+    if(Math.abs(delta)>.003&&Math.abs(delta)<.18&&value!=='pinch')pan(delta*3.3)
+   }
+   previousX=center
+   target=points.map(({x,y,z})=>({x:w*.5+(.5-x)*sx,y:h*.5+(y-.5)*sy,z:-z*sx}))
+   if(value!==pending){pending=value;since=timestamp}
+   if(value!==stable&&timestamp-since>78){stable=value;change(value,target[8])}
+  }
  }
- lostAt=t
- const w=innerWidth,h=innerHeight,ratio=video.videoWidth/video.videoHeight
- const coords=points.map(p=>({x:(1-p.x)*ratio,y:p.y}))
- const value=gesture(coords)
- const sx=Math.min(w*1.18,h*ratio*1.3),sy=sx/ratio
- const center=(points[9].x+points[0].x)*.5
- if(previousX!==undefined){
- let delta=previousX-center
- if(Math.abs(delta)>.004&&Math.abs(delta)<.16&&value!=='pinch'){
- glide=glide*.5+delta*4.6;pan(glide)
- }else glide=0
+ if(target&&t-lostAt>340){target=hand=null;previousX=undefined;stable=pending='';missing()}
+ if(!target)return null
+ if(!hand)hand=target.map(v=>({...v}))
+ for(let i=0;i<hand.length;i++){
+  const p=hand[i],q=target[i],alpha=Math.min(.92,.27+dist(p,q)/42)
+  p.x+=(q.x-p.x)*alpha;p.y+=(q.y-p.y)*alpha;p.z+=(q.z-p.z)*.42
  }
- previousX=center
- hand=points.map(({x,y},i)=>{
- const px=w*.5+(.5-x)*sx,py=h*.5+(y-.5)*sy
- return hand?{x:hand[i].x*.32+px*.68,y:hand[i].y*.32+py*.68}:{x:px,y:py}
- })
- if(value!==pending){pending=value;since=t}
- if(value!==stable&&t-since>85){stable=value;change(value,hand[8])}
  return hand
 }
 // Local hand coordinates for the four interactive previews
@@ -98,14 +139,14 @@ function trail(i,point,dt){
  }
  ctx.globalAlpha=1
 }
-export function paintHand(p,mouse,t,dt){
+export function paintHand(p,mouse,t,dt,real){
  if(!p&&!mouse&&!dirty)return
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.save();ctx.lineJoin=ctx.lineCap='round'
  ctx.shadowColor='#1aefff';ctx.shadowBlur=10
  trail(0,mouse,dt)
- for(let j=1;j<6;j++)trail(j,p?.[4*j],dt)
- if(p){
+ for(let j=1;j<6;j++)trail(j,real&&j!==2?null:p?.[4*j],dt)
+ if(p&&!real){
  const radius=Math.max(2,Math.min(4,dist(p[0],p[9])*.035))
  ctx.strokeStyle='#7dfffa';ctx.lineWidth=radius*.62
  ctx.beginPath()
