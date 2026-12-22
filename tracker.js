@@ -3,7 +3,7 @@ let detector
 onmessage=async ({data:{frame,t}})=>{
  try{
   if(!frame){
-   const {createDetector}=await import('./detector.js')
+   const {createDetector}=await import('./detector.js?v=live6')
    detector=await createDetector()
    postMessage({ready:true})
   }else{

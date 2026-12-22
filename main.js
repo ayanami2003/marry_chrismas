@@ -1,7 +1,7 @@
-import {focusArm} from './focus.js'
-import {fit as palmPose} from './ar.js?v=visible5'
-import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=visible5'
-import {start,stop,detect,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=visible5'
+import {focusArm} from './focus.js?v=live6'
+import {fit as palmPose} from './ar.js?v=live6'
+import {resize,tick,aim,skip,replay,state,wish,updatePhotos,closest} from './tree.js?v=live6'
+import {start,stop,detect,tracking,retryModel,mirrored,paintHand,sizeCanvas,demoHand,preview} from './hands.js?v=live6'
 import {music} from './music.js'
 const $=s=>document.querySelector(s)
 const world=$('#world'),status=$('#status'),camera=$('#camera'),album=$('#gallery'),view=$('#focus')
@@ -52,7 +52,7 @@ function lost(){
 const modeButton=$('#mode'),help=$('#help'),controls=$('.demoControls')
 function syncInfo(){
  const video=$('video')
- const line=world.dataset.detail?'树 '+world.dataset.detail:''
+ const line=state.ar?'3D '+world.width+' × '+world.height:world.dataset.detail?'树 '+world.dataset.detail:''
  $('#resolution').textContent=line+(active?'  ·  镜头 '+video.videoWidth+' × '+video.videoHeight:'')
 }
 function mode(ar){
@@ -80,13 +80,14 @@ async function enable(automatic=false,facing){
  try{
  await start(facing)
  if(run!==id)return
- active=true;waiting=false;mode(true);button('关闭摄像头',true);lost()
+ active=true;waiting=false;status.hidden=false;mode(true);button('关闭摄像头',true);lost()
  }catch(e){
  if(run!==id)return
  off()
  if(!automatic)toast(e.name==='NotAllowedError'?'请允许摄像头权限':e.name==='NotFoundError'?'未检测到摄像头':'无法开启摄像头')
  }
 }
+status.onclick=()=>{if(tracking().includes('重试'))retryModel()}
 camera.onclick=()=>enable()
 $('#flip').onclick=async()=>{
  const old=mirrored?'user':'environment'
@@ -101,17 +102,25 @@ help.onclick=()=>{
  help.setAttribute('aria-expanded',!controls.hidden)
 }
 window.addEventListener('pagehide',off)
-$('#replay').onclick=()=>{if(state.ar&&!state.hand)mode(false);preview('');replay();mark()}
+window.addEventListener('pageshow',event=>{if(event.persisted&&!active&&!waiting)enable(true)})
+document.addEventListener('visibilitychange',()=>{
+ const feed=$('video')
+ if(!document.hidden&&active&&feed.paused)feed.play().catch(()=>{off();toast('点击相机重新开启')})
+})
+$('#replay').onclick=()=>{preview('');state.elevation=0;replay();mark()}
 world.onpointerdown=e=>{
  if(down)return
  world.setPointerCapture(e.pointerId);state.drag=true;state.kick=0
- down={id:e.pointerId,x:e.clientX,y:e.clientY,prior:e.clientX,moved:false}
+ down={id:e.pointerId,x:e.clientX,y:e.clientY,prior:e.clientX,tilt:state.elevation||0,moved:false}
 }
 world.onpointermove=e=>{
  pointer={x:e.clientX,y:e.clientY}
  if(down&&down.id===e.pointerId){
  if(Math.hypot(pointer.x-down.x,pointer.y-down.y)>6)down.moved=true
- if(down.moved){skip();state.angle+=(pointer.x-down.prior)*7/innerWidth}
+ if(down.moved){
+  skip();state.angle+=(pointer.x-down.prior)*7/innerWidth
+  state.elevation=Math.min(.44,Math.max(-.36,down.tilt+(pointer.y-down.y)*1.4/innerHeight))
+ }
  down.prior=pointer.x
  }
 }
@@ -176,7 +185,7 @@ $('#full').onclick=async()=>{
  }catch{document.body.classList.toggle('cinema')}
 }
 document.addEventListener('fullscreenchange',()=>{
- const full=!!document.fullscreenElement
+ const full=!!document.fullscreenElement;document.body.classList.toggle('cinema',full)
  $('#full').title=full?'退出全屏':'全屏';$('#full').setAttribute('aria-label',$('#full').title)
  $('#full path').setAttribute('d',full?'M3 9h6V3M15 3v6h6M3 15h6v6M15 21v-6h6':'M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5')
 })
@@ -194,15 +203,21 @@ function frame(t){
  const dt=Math.max(0,Math.min(.15,(t-last)/1000));last=t
  let hand=null
  if(active&&!album.open){
- try{hand=detect(t,change,delta=>{if(view.hidden&&!state.ar)state.angle+=delta},lost)}
+ try{hand=detect(t,change,delta=>{if(view.hidden)state.angle+=delta*(state.ar?.72:1)},lost)}
  catch(e){console.error(e);off();toast('摄像头连接已中断，请重新开启')}
+ }
+ if(active){
+  const msg=tracking()
+  if(status.textContent!==msg)status.textContent=msg
+  status.classList.toggle('locked',!!hand)
  }
  if(hand&&state.ar){
   const centerX=(hand[0].x+hand[9].x)*.5,centerY=(hand[0].y+hand[9].y)*.5
   if(!Number.isFinite(centerX+centerY)||centerX<0||centerX>innerWidth||centerY<innerHeight*.095||centerY>innerHeight)hand=null
   else if(!palmPose.seen)skip()
  }
- state.hand=hand
+ state.hand=hand;state.mirror=mirrored
+ if(hand&&!album.open&&!state.drag)state.elevation=(state.elevation||0)*Math.exp(-dt*4)
  const showTracked=hand&&state.ar
  hand=hand||demoHand(t,innerWidth,innerHeight)
  const cursor=hand?.[8]||pointer

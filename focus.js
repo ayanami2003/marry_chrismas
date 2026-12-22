@@ -22,8 +22,8 @@ export function focusArm(p,pose,mirror){
   return
  }
  const w=innerWidth,h=innerHeight,sw=video.videoWidth,sh=video.videoHeight
- if(last===video.currentTime&&visible)return
- last=video.currentTime
+ if(performance.now()-last<24&&visible)return
+ last=performance.now()
  const d=Math.min(1.6,Math.max(1,sw/w,sh/h),1600/Math.max(w,h))
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
@@ -31,7 +31,7 @@ export function focusArm(p,pose,mirror){
  }
  const size=Math.min(Math.max(w,h)*.43,Math.max(18,pose.span))
  const radius=Math.round(Math.min(15,Math.max(4,size*.048)))
- if(!visible||Math.abs(radius-blur)>1){blur=radius;video.style.filter='blur('+radius+'px) brightness(.96) saturate(.9)'}
+ if(!visible||Math.abs(radius-blur)>1){blur=radius;video.style.filter='blur('+radius+'px) brightness(.85) saturate(.89)'}
  canvas.hidden=false;visible=true
  ctx.setTransform(mask.width/w,0,0,mask.height/h,0,0);ctx.clearRect(0,0,w,h)
  const wrist=p[0],base=p[9]
@@ -59,4 +59,15 @@ export function focusArm(p,pose,mirror){
  shadow.addColorStop(.71,'rgba(255,177,63,.22)');shadow.addColorStop(1,'rgba(244,158,45,0)')
  layer.fillStyle=shadow;layer.fillRect(-s*3.1,-s*3.1,s*6.2,s*6.2)
  layer.restore()
+ // Warm, moving light patches spill onto the palm from the lowest bulbs.
+ layer.globalCompositeOperation='lighter'
+ for(let i=0;i<3;i++){
+  const a=i*2.094+performance.now()*.00047
+  const x=pose.x+Math.cos(a)*s*1.53,y=pose.y+Math.sin(a)*s*.41
+  const pool=layer.createRadialGradient(x,y,0,x,y,s*1.7)
+  pool.addColorStop(0,i===0?'rgba(255,64,16,.2)':'rgba(255,160,56,.21)')
+  pool.addColorStop(1,'rgba(255,183,69,0)')
+  layer.fillStyle=pool;layer.fillRect(x-s*1.7,y-s*1.7,s*3.4,s*3.4)
+ }
+ layer.globalCompositeOperation='source-over'
 }

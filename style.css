@@ -73,3 +73,13 @@ body:not(.ar) #fore{display:none}
 #flip{width:44px;height:44px;color:var(--gold);background:#06112899;backdrop-filter:blur(12px);border:1px solid #ffdf965e;border-radius:50%}
 @media(pointer:coarse){.ar .brand{display:none}.ar header{justify-content:flex-end}.ar .tools{gap:9px}}
 @media(max-height:470px){#flip{width:34px;height:34px}}
+html,body{height:100%;width:100%;overscroll-behavior:none}
+#stage{position:fixed;inset:0;width:100vw;height:100%;height:100dvh;isolation:isolate}
+#stage video{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 50%;max-width:none;max-height:none}
+body:not(.cinema) #status:not([hidden]){display:flex;top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(max(3vh,env(safe-area-inset-bottom)) + 54px);background:#04132992;padding:6px 12px;border:none;gap:7px;font-size:12px;white-space:nowrap;pointer-events:auto}
+#status:before{content:"";width:6px;height:6px;background:#ffcc81;border-radius:50%}#status.locked:before{background:#60f8c7;box-shadow:0 0 6px #62ffc0}
+body:has(#help[aria-expanded=true]) #status{visibility:hidden}
+#sky{height:100%;background:#030b18 url(fjord.webp) center 67% / cover no-repeat}
+.ar #shading{background:radial-gradient(ellipse at 50% 47%,transparent 30%,#02143426 69%,#01091c80 100%),linear-gradient(#01061535,transparent 25%,transparent 76%,#01091845)}
+.ar video{filter:brightness(.88) saturate(.95)}
+.cinema .tools #full{opacity:.65}

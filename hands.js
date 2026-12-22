@@ -1,19 +1,31 @@
-import {createDetector} from './detector.js'
+import {createDetector} from './detector.js?v=live6'
 const video=document.querySelector('video')
 const analysis=document.createElement('canvas'),ctx2=analysis.getContext('2d',{alpha:false})
+const apple=/Apple/.test(navigator.vendor)||/iPhone|iPad|iPod/.test(navigator.userAgent)
+let inFlight=0,frameCount=0,job=0,attempt=0
+export function tracking(){
+ if(fail)return '模型未就绪 · 点此重试'
+ if(!ready)return '正在加载手势'
+ if(!frameCount)return '正在读取镜头'
+ if(!hand)return '等待手掌'
+ return ({open:'摊掌',pinch:'捏合',wave:'转动',fist:'握拳'})[stable]||'跟随中'
+}
 let stream,session=0,worker,local,ready=false,pendingFrame=false,result,fail,initializing
 let hand,target,lostAt=0,stable='',pending='',since=0,lastTime=0,lastFrame=-1,previousX
-async function fallback(token){
+async function fallback(token,standard=false){
  if(token!==session)return
- worker?.terminate();worker=null;pendingFrame=false;ready=false
- try{const detector=await createDetector()
- if(token===session){local=detector;ready=true}else detector.close()
- }catch(e){if(token===session)fail=e}
+ const request=++job
+ worker?.terminate();worker=null;pendingFrame=false;ready=false;clearTimeout(initializing)
+ local?.close();local=null;fail=null
+ try{const detector=await createDetector(standard)
+ if(token===session&&request===job){local=detector;ready=true}else detector.close()
+ }catch(e){if(token===session&&request===job){fail=e;console.error(e)}}
 }
 function setup(token){
  try{
+ if(apple){fallback(token);return}
  if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('fallback')
- const w=worker=new Worker(new URL('./tracker.js?v=visible5',import.meta.url))
+ const w=worker=new Worker(new URL('./tracker.js?v=live6',import.meta.url))
  function retry(e){
   if(w!==worker)return
   clearTimeout(initializing);console.warn('Local tracking fallback',e.message||e);fallback(token)
@@ -23,17 +35,17 @@ function setup(token){
   if(w!==worker)return
   if(data.error)return retry(data.error)
   if(data.ready){clearTimeout(initializing);ready=true;return}
-  result=data;pendingFrame=false
+  result=data;pendingFrame=false;frameCount++
  }
  initializing=setTimeout(()=>retry('timeout'),45000)
  w.postMessage({})
  }catch{fallback(token)}
 }
 export let mirrored=true
-export const mobile=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches
+export const mobile=/iPhone|iPod|iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>0&&(apple||matchMedia('(pointer:coarse)').matches))
 export async function start(facing=mobile?'environment':'user'){
  if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported')
- const token=++session
+ const token=++session;attempt=frameCount=inFlight=0
  const capture=await navigator.mediaDevices.getUserMedia({video:{
   facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}
  },audio:false})
@@ -42,26 +54,46 @@ export async function start(facing=mobile?'environment':'user'){
  const actual=track.getSettings().facingMode
  mirrored=actual?actual==='user':facing==='user'
  video.style.transform=mirrored?'scaleX(-1)':'none'
- stream=capture;video.srcObject=stream;video.hidden=false
+ stream=capture;video.hidden=false;video.style.opacity=1;video.muted=true;video.playsInline=true;video.autoplay=true;video.srcObject=stream
  await video.play()
+ video.style.opacity=""
  if(token===session)setup(token)
 }
 export function stop(){
- session++;clearTimeout(initializing)
- stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;stream=null
+ session++;job++;clearTimeout(initializing)
+ stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;video.style.opacity="";stream=null
  worker?.terminate();worker=null;local?.close();local=null
  pendingFrame=ready=false;result=hand=target=fail=null;stable=pending='';previousX=undefined;lastFrame=-1
 }
+export function retryModel(){
+ if(!stream)return
+ frameCount=attempt=0;fallback(session,true)
+}
 function send(t){
- if(!ready||pendingFrame||t-lastTime<(worker?22:53)||video.readyState<2||video.currentTime===lastFrame)return
- lastTime=t;lastFrame=video.currentTime
- // Downsample only the detector input. The visible camera stream is untouched.
- const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight))
- const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale)
+ if(pendingFrame&&t-inFlight>1900){fallback(session);return}
+ if(!ready||pendingFrame||t-lastTime<(worker?24:46)||video.readyState<2||video.videoWidth===0)return
+ lastTime=t
+ // Match the visible cover crop, including landscape streams in portrait WebKit.
+ // Read fresh pixels on a clock: Apple live streams may repeat currentTime.
+ const vw=video.videoWidth,vh=video.videoHeight
+ const zoom=Math.max(innerWidth/vw,innerHeight/vh)
+ const sw=innerWidth/zoom,sh=innerHeight/zoom
+ const factor=Math.min(1,640/Math.max(sw,sh))
+ const w=Math.max(1,Math.round(sw*factor)),h=Math.max(1,Math.round(sh*factor))
  if(analysis.width!==w||analysis.height!==h){analysis.width=w;analysis.height=h}
- ctx2.drawImage(video,0,0,w,h)
- if(local){const data=local.detectForVideo(analysis,t);result={points:data.landmarks[0],world:data.worldLandmarks[0],t};return}
- pendingFrame=true
+ ctx2.drawImage(video,(vw-sw)*.5,(vh-sh)*.5,sw,sh,0,0,w,h)
+ if(local){
+  try{
+   const source=apple?ctx2.getImageData(0,0,w,h):analysis
+   const data=local.detectForVideo(source,Math.round(t))
+   result={points:data.landmarks[0],world:data.worldLandmarks?.[0],t};frameCount++
+  }catch(error){
+   if(attempt++<1)fallback(session,true)
+   else{ready=false;fail=error;console.error(error)}
+  }
+  return
+ }
+ pendingFrame=true;inFlight=t
  const dest=worker,token=session
  createImageBitmap(analysis).then(frame=>{
   if(dest!==worker){frame.close();return}
@@ -78,15 +110,15 @@ function gesture(p){
  return 'wave'
 }
 export function detect(t,change,pan,missing){
- if(!stream?.active||fail)throw fail||Error('camera ended')
+ if(!stream?.active)throw Error('camera ended')
  send(t)
  if(result){
   const {points,world,t:timestamp}=result;result=null
   if(points){
    lostAt=t
-   const w=innerWidth,h=innerHeight,ratio=video.videoWidth/video.videoHeight
+   const w=innerWidth,h=innerHeight,ratio=w/h
    const value=gesture(points.map(p=>({x:(1-p.x)*ratio,y:p.y})))
-   const sx=Math.max(w,h*ratio),sy=sx/ratio
+   const sx=w,sy=h
    const center=(points[9].x+points[0].x)*.5
    if(previousX!==undefined){
     const delta=(previousX-center)*(mirrored?1:-1)
@@ -95,7 +127,7 @@ export function detect(t,change,pan,missing){
    previousX=center
    const next=points.map(({x,y,z},i)=>({
     x:w*.5+(mirrored?.5-x:x-.5)*sx,y:h*.5+(y-.5)*sy,z:-z*sx,
-    X:(mirrored?-1:1)*world[i].x,Y:-world[i].y,Z:-world[i].z
+    X:(mirrored?-1:1)*(world?.[i]?.x??x*.35),Y:-(world?.[i]?.y??y*.35/ratio),Z:-(world?.[i]?.z??z*.35)
    }))
    // Compensate the short frame transfer and inference delay for the palm as a whole.
    if(target&&timestamp>target.time&&timestamp-target.time<110){
@@ -112,7 +144,7 @@ export function detect(t,change,pan,missing){
    if(value!==stable&&timestamp-since>78){stable=value;change(value,target[8])}
   }
  }
- if(target&&t-lostAt>200){target=hand=null;previousX=undefined;stable=pending='';missing()}
+ if(target&&t-lostAt>360){target=hand=null;previousX=undefined;stable=pending='';missing()}
  if(!target)return null
  if(!hand)hand=target.map(v=>({...v}))
  for(let i=0;i<hand.length;i++){
@@ -150,7 +182,7 @@ function dot(x,y,size,color){ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.f
 function trail(i,point,dt){
  let arr=trails[i]??=[]
  if(point){
- arr.unshift(point)
+ arr.unshift({x:point.x,y:point.y})
  if(!i||Math.random()<.65)particles.push({x:point.x,y:point.y,vx:Math.random()*42-21,vy:Math.random()*68-46,age:0})
  }
  if(arr.length>16||!point)arr.pop()
@@ -168,6 +200,15 @@ export function paintHand(p,mouse,t,dt,real){
  ctx.shadowColor='#1aefff';ctx.shadowBlur=10
  trail(0,mouse,dt)
  for(let j=1;j<6;j++)trail(j,real&&j!==2?null:p?.[4*j],dt)
+ if(p&&real){
+  ctx.shadowColor='#ffc677';ctx.shadowBlur=9
+  for(const i of [4,8,12,16,20]){
+   const {x,y}=p[i]
+   dot(x,y,i===8?3:1.75,'#fff1ae')
+   ctx.strokeStyle='#ffe6a78c';ctx.lineWidth=1
+   ctx.beginPath();ctx.arc(x,y,i===8?7:5,0,Math.PI*2);ctx.stroke()
+  }
+ }
  if(p&&!real){
  const radius=Math.max(2,Math.min(4,dist(p[0],p[9])*.035))
  ctx.strokeStyle='#7dfffa';ctx.lineWidth=radius*.62

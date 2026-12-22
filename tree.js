@@ -1,7 +1,10 @@
-import {createDetail} from './detail.js?v=visible5'
-import {attachAR,fit} from './ar.js?v=visible5'
+import {embers} from './sparks.js'
+import {glowBlend} from './light.js'
+import {air,illumination} from './air.js'
+import {createDetail} from './detail.js?v=live6'
+import {attachAR,fit} from './ar.js?v=live6'
 import * as T from './lib/three.mjs'
-import {random,paintSky} from './sky.js'
+import {random,paintSky} from './sky.js?v=live6'
 const tau=Math.PI*2,r=random(12),sin=Math.sin,cos=Math.cos,rand=()=>r()-.5
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,90),renderer=new T.WebGLRenderer({canvas:document.querySelector('#world'),alpha:true,antialias:false,powerPreference:'high-performance'})
 camera.position.z=5/Math.tan(17.5*Math.PI/180)
@@ -9,11 +12,11 @@ const rig=new T.Group(),tree=new T.Group()
 scene.add(rig);rig.add(tree)
 const pose=attachAR(scene,rig)
 export const state={ar:false,hand:null,closed:false,open:false,drag:false,angle:0,kick:0,zoom:1,spread:0}
-const uniforms={intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
+const uniforms={...illumination,intro:{value:0},isHalo:{value:0},time:{value:0},unit:{value:1},spread:{value:0},burst:{value:99},hand:{value:new T.Vector3(99,99,0)}}
 let width,height,scale,clock=0,baseY
 const qualityMax=()=>Math.min(Math.max(devicePixelRatio,4096/Math.max(width,height),Math.sqrt(8847360/(width*height))),renderer.capabilities.maxTextureSize/Math.max(width,height))
 function updateSize(){
- const dpr=Math.min(qualityMax(),Math.max(1.5,devicePixelRatio),3400/Math.max(width,height))
+ const dpr=Math.min(qualityMax(),4096/Math.max(width,height),Math.sqrt(10500000/(width*height)))
  renderer.setPixelRatio(dpr);renderer.setSize(width,height,false)
 }
 
@@ -127,7 +130,7 @@ class Dust{
  draw(parent,normal=false){
  const geo=new T.BufferGeometry()
  for(let [a,b,c] of [['position',this.p,3],['tint',this.c,3],['opt',this.o,4],['farPos',this.f,3]])geo.setAttribute(a,new T.Float32BufferAttribute(b,c))
- const obj=new T.Points(geo,new T.ShaderMaterial({uniforms:parent===starGroup?{...uniforms,isHalo:{value:1}}:uniforms,vertexShader:vtx,fragmentShader:frag,transparent:true,depthWrite:false,blending:normal?T.NormalBlending:T.AdditiveBlending}))
+ const obj=new T.Points(geo,new T.ShaderMaterial({uniforms:parent===starGroup?{...uniforms,isHalo:{value:1}}:uniforms,vertexShader:vtx,fragmentShader:frag,transparent:true,depthWrite:false,...(normal?{blending:T.NormalBlending}:glowBlend)}))
  obj.frustumCulled=false;parent.add(obj);obj.renderOrder=normal?-1:1
  }}
 const starGroup=new T.Group()
@@ -145,9 +148,9 @@ const pineRand=random(749)
 function pine(x,y,z,a,l,g){
  const dir=a+(pineRand()-.5)*.45
  const dx=l*cos(dir),dz=l*sin(dir),dy=l*(pineRand()*.54-.25)
- const w=.015+pineRand()*.014
+ const w=.009+pineRand()*.012
  needles.push(x,y-w,z,x+dx,y+dy,z+dz,x-w*sin(dir),y+w,z+w*cos(dir))
- const frost=pineRand()>.91&&g>.4
+ const frost=pineRand()>.875&&g>.4
  const green=(.32+pineRand()*.72)*(.3+g*.7)
  shades.push(.06*green,.18*green,.14*green,...(frost?[.48,.62,.61]:[.096*green,.52*green,.32*green]),.015*green,.28*green,.19*green)
 }
@@ -155,10 +158,10 @@ for(let i=0;i<17;i++){
  let t=.057+i*.057;
  for(let j=0,N=9+Math.floor(t*29);j<N;j++){
  let end=t+rand()*.035,theta=tau*(j+r()*.4)/N+i*2.4,length=.89+r()*.18
- let fall=(.05+.11*t),bend=rand()*.4, shade=r()
+ let fall=(.055+.137*t),bend=rand()*.4, shade=r()
  for(let k=0;k<23;k++){
  let q=k/23,angle=theta+bend*q
- let y=tip-H*(end-fall*(1-q)**1.7)+.09*q**5
+ let y=tip-H*(end-fall*(1-q)**1.7)+.047*q**5-.058*q*q*t
  let radius=R*end**.85*q*length
  let ax=radius*cos(angle),az=radius*sin(angle)
  for(let l=-1;l<=1;l+=2){
@@ -168,7 +171,8 @@ for(let i=0;i<17;i++){
  let x=ax+cos(a)*u*L+rand()*.05,z=az+sin(a)*u*L+rand()*.05,y1=y+u*L*(.52-q*.5)+rand()*.07
  if(q>.12){
    pine(x,y1,z,a+(m%2?1.2:-1.2),.058+pineRand()*.112*(.48+t*.65),q)
-   if(m===2)pine(x,y1,z,a,.18,q)
+   if(m%2===0)pine(x,y1,z,a,.132+pineRand()*.067,q)
+   if(q>.64)pine(x,y1,z,a+l*.62,.137,q)
  }
  let color=r()<.7?[.025,.4,.31]:[.11,.69,.55]
  if(r()<.057)color=r()<.54?gold:cream
@@ -186,14 +190,19 @@ branches.setAttribute('pigment',new T.Float32BufferAttribute(shades,3))
 needles.length=shades.length=0
 const foliage=new T.Mesh(branches,new T.ShaderMaterial({
  side:T.DoubleSide,uniforms,
- vertexShader:`attribute vec3 pigment;varying vec3 tone;uniform float intro,spread;
+ vertexShader:`attribute vec3 pigment;varying vec3 tone;uniform float intro,spread;uniform vec3 key,ambient;
  void main(){
  vec3 p=position;
  float growth=smoothstep(.025,.2,(intro-1.55)/6.55-(p.y+2.4)/5.34);
  float expand=1.-smoothstep(.02,.55,spread);
  float layer=clamp((2.98-p.y)/5.5,.0,1.);
  vec4 mv=modelViewMatrix*vec4(p,1.);
- tone=pigment*(.52+.38*cos(2.7*p.y)+.26*sin(5.*p.z+p.x)+.38)*growth*expand;
+ vec3 normal=normalize(normalMatrix*normalize(vec3(p.x,.18+.43*layer,p.z)));
+ float direct=max(0.,dot(normal,normalize(key)));
+ float scallop=.68+.29*cos(2.7*p.y)+.18*sin(5.*p.z+p.x);
+ float rim=pow(1.-abs(dot(normal,normalize(-mv.xyz))),2.);
+ vec3 warm=vec3(1.,.55,.19)*pow(max(0.,cos(12.*p.y+8.*p.z+4.*p.x)),12.);
+ tone=(pigment*(.55+scallop*.47+direct*.41)*ambient+rim*vec3(.024,.075,.096)+warm*pigment*.59)*growth*expand;
  p.xz*=.92+.08*growth;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  if(growth*expand<.095)gl_Position=vec4(2.,2.,2.,1.);
@@ -237,25 +246,29 @@ for(let i=0;i<2400;i++){
  dust.add(x+rand(),y+rand(),z,c,.012+r()**5*.12,1,.38+r())
 }
 // Orbit and its reflection
-for(let j=0;j<6400;j++){
+for(let j=0;j<4350;j++){
  let a=tau*r(),d=2.45+rand()**3*3+.08*sin(3*a),y=-2.65+rand()*.07;
- if(j<2650)d=.08+3.9*r()**.65
+ if(j<1350)d=.08+3.9*r()**.65
  ground.add(d*cos(a),y,d*sin(a),r()<.67?icy:r()<.5?cream:blue,.017+r()**4*.115,5,.27+r()*.79)
 }
-for(let j=0;j<1350;j++)snow.add(rand()*27,rand()*12,rand()*12,r()<.76?[.74,.88,1]:cream,.017+r()**5*.088,6,r()*.88+.12)
+for(let j=0;j<490;j++)snow.add(rand()*27,rand()*12,rand()*12,r()<.76?[.74,.88,1]:cream,.017+r()**5*.088,6,r()*.88+.12)
 for(let j=0;j<2600;j++){
  let a=r()*tau,b=rand()*Math.PI,d=r()**.28*4
  fire.add(0,1.85,0,[gold,cream,red,blue,white][j%5],.04+.12*r(),7,1,[d*cos(b)*sin(a),d*sin(b),d*cos(b)*cos(a)])
 }
 dust.draw(tree);ground.draw(rig);snow.draw(scene);fire.draw(rig)
-const balls=[],snapshots=[]
+const sparks=embers(rig,uniforms)
+const trunk=new T.Mesh(new T.CylinderGeometry(.07,.174,4.85,16),new T.MeshStandardMaterial({color:0x45251b,roughness:.94}))
+trunk.position.y=-.17;tree.add(trunk)
+const balls=[],snapshots=[],lights=[]
 const sphere=new T.SphereGeometry(1,28,20),cap=new T.CylinderGeometry(.24,.28,.27,10)
 const metal=new T.MeshStandardMaterial({color:0xffd180,metalness:.42,roughness:.28})
 const glass=[0x009758,0xd01127,0xffbd46,0x00a961].map(color=>new T.MeshStandardMaterial({color,roughness:.21,metalness:.32}))
 scene.add(new T.HemisphereLight(0xfff1dd,0x503565,1.28))
 for(let [x,y,z,c,v] of [[-4,7,3,0xfff7d9,3.1],[3,2,-3,0xffb04d,4],[-2,-1,4,0xfee3ab,.42],[5,4,2,0xb1caff,1.8]]){
- const l=new T.DirectionalLight(c,v);l.position.set(x,y,z);scene.add(l)
+ const l=new T.DirectionalLight(c,v);l.position.set(x,y,z);scene.add(l);lights.push(l)
 }
+const updateAir=air(scene,camera,lights)
 for(let j=0;j<106;j++){
  let t=.13+.84*((j+r()*.3)/106)**.68,[x,y,z]=pos(t,j*2.4+rand()*.4,1.071)
  let obj=new T.Mesh(sphere,glass[[1,2,3,1,2,0,1][j%7]]),head=new T.Mesh(cap,metal)
@@ -305,19 +318,22 @@ for(const item of balls){
 // Warm highlight strips reflected by the metal and enamel.
 for(const m of [...glass,metal,brass]){
  m.onBeforeCompile=shader=>{
- shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>','gl_FragColor = sRGBTransferOETF(gl_FragColor);').replace('#include <opaque_fragment>' , `
+ Object.assign(shader.uniforms,illumination)
+ shader.fragmentShader='uniform sampler2D room; uniform float cameraMix;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','gl_FragColor = sRGBTransferOETF(gl_FragColor);').replace('#include <opaque_fragment>' , `
  vec3 refl=reflect(-normalize(vViewPosition),normal);
  float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
  float softbox=smoothstep(.82,.98,dot(refl,normalize(vec3(-.64,.87,.38))));
  float glint=smoothstep(.976,.998,dot(refl,normalize(vec3(.58,.39,.72))));
  outgoingLight+=vec3(.93,.93,1.)*(.33*rim+.45*softbox)+vec3(1.,.79,.45)*glint;
- outgoingLight+=.14*vec3(.53,.67,.85)*smoothstep(.35,.83,-refl.y);
+ vec3 env=texture2D(room,refl.xy*.46+.5).rgb;
+ outgoingLight+=cameraMix*env*env*(.12+.45*rim);
+ outgoingLight+=.12*vec3(.53,.67,.85)*smoothstep(.35,.83,-refl.y);
  #include <opaque_fragment>`)
  }
 }
 const rings=[]
 for(let i=0;i<3;i++){
- let plane=new T.Mesh(new T.RingGeometry(.991,1,196),new T.MeshBasicMaterial({color:0xabe7ff,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+ let plane=new T.Mesh(new T.RingGeometry(.991,1,196),new T.MeshBasicMaterial({color:0xabe7ff,side:T.DoubleSide,transparent:true,depthWrite:false,...glowBlend}))
  plane.rotation.x=-Math.PI/2;plane.position.y=-2.675;rig.add(plane);rings.push(plane)
 }
 const star=starGroup,starGeo=new T.BufferGeometry(),verts=[],colors=[]
@@ -389,11 +405,13 @@ export function tick(dt){
  state.spread+=((state.open?1:0)-state.spread)*(1-Math.exp(-dt*3.2))
  let s=state.spread
  u.spread.value=s;u.time.value=clock;u.burst.value+=dt;u.hand.value.z*=Math.exp(-dt*8)
- if(!state.drag)state.angle+=dt*state.kick
+ if(!state.drag)state.angle+=dt*(state.kick+(state.hand?.13:.32))
  state.kick*=Math.exp(-dt*1.25);tree.rotation.y=state.angle
+ tree.rotation.x=state.elevation||0
  aurora.visible=!state.ar
  const worldScale=pose(state.ar,state.hand,dt,width,height,scale,baseY,state.closed)
  u.unit.value=height*renderer.getPixelRatio()*.1*rig.scale.x
+ updateAir(state.ar,state.mirror,clock,dt,renderer.domElement.height,rig.position.z)
  const onPalm=state.ar&&fit.seen
  const unfurl=onPalm?fit.unfold:1
  if(onPalm&&t>11.75){
@@ -403,6 +421,8 @@ export function tick(dt){
   tree.rotation.y+=.68*(1-unfurl)
   for(const ring of rings)ring.material.opacity*=unfurl
  }
+ sparks.visible=state.ar&&u.intro.value>9
+ trunk.visible=u.intro.value>8.1&&s<.09
  ribbon.material.opacity=smooth(unfurl*3)*(1-smooth(s*3))*smooth(flight*5)*(.88+.11*sin(clock*2))
  ribbon.visible=s<.34
  star.position.copy(spiral(flight))
@@ -412,13 +432,15 @@ export function tick(dt){
  star.position.y+=.32*smooth((flight-.965)/.035)+.07*sin(clock*3)*(1-smooth(flight*24))
  star.scale.setScalar((1+3.6*(1-unfurl)**2)*Math.max(0,1-s*1.7)*(.99+.078*sin(clock*3)+.35*Math.exp(-((t-8.13)**2)*7)));star.visible=s<.58
  star.rotation.z=.25*sin(clock*1.68)*(1-flight)
- star.rotation.y=.24*sin(clock*1.6)
+ star.rotation.y=.24*sin(clock*1.6)-rig.rotation.y*.63
  for(const mesh of batches.values())mesh.count=0
  for(let {obj,x,y,z,far,at,sz,slots} of balls){
  obj.visible=u.intro.value>at
  if(!obj.visible)continue
  obj.scale.setScalar(sz*smooth((u.intro.value-at)*2.6)*(1+.034*sin(clock*2+x*13)))
- obj.position.set(x,y,z).lerp(far,s*s*(3-2*s))
+ const swing=.026*Math.sin(clock*1.86+z*8)*(1+Math.abs(fit.roll)*2.)
+ obj.position.set(x+swing,y+.006*Math.cos(clock*1.86+z*8),z).lerp(far,s*s*(3-2*s))
+ if(obj.geometry===bell)obj.rotation.z=swing*4+(state.ar?fit.roll*.54:0)
  if(slots){
  obj.updateMatrix()
  for(const {mesh,offset} of slots)mesh.setMatrixAt(mesh.count++,offset?temps.multiplyMatrices(obj.matrix,offset):obj.matrix)
@@ -435,7 +457,7 @@ export function tick(dt){
  p.visible=u.intro.value>9.8&&(p.position.x*(-sin(state.angle))+p.position.z*cos(state.angle)>-.26||s>.4)
  p.scale.setScalar(.59+.34*s)
  })
- if(!highRes||!drawDetail(width,height,worldScale,s>.005||state.open)){
+ if(!highRes||!drawDetail(width,height,worldScale,state.ar||s>.005||state.open)){
    highRes=false;camera.layers.enableAll();renderer.render(scene,camera)
  }
  return elapsed>=11.75
@@ -443,7 +465,7 @@ export function tick(dt){
 
 // Layered sheets of light in screen space, behind the 3D scene.
 const aurora = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
- transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,uniforms,
+ transparent:true,depthTest:false,depthWrite:false,...glowBlend,uniforms,
  vertexShader:`varying vec2 screen;
  void main(){screen=uv;gl_Position=vec4(position.xy,1.,1.);}`,
  fragmentShader:`varying vec2 screen;uniform float time;
@@ -461,7 +483,7 @@ const aurora = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
  vec3 tint=mix(vec3(.04,.83,.67),vec3(.29,.25,.83),.5+.48*cos(xx*8.+t-i*1.2));
  sky+=strands*f*tint*(.44+.47*sin(xx*7.-t*.56+i));
  }
- gl_FragColor=vec4(sky,.53*fall);
+ gl_FragColor=vec4(sky,.24*fall);
  }`
 }))
 aurora.renderOrder=-10;aurora.frustumCulled=false;scene.add(aurora)

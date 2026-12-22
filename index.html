@@ -4,11 +4,11 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>星愿圣诞树 · Starry Noël</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='27'%3E🎄%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=visible5">
+<link rel="stylesheet" href="style.css?v=live6">
 </head>
 <body>
 <main id="stage">
-<video muted playsinline hidden></video>
+<video autoplay muted playsinline webkit-playsinline hidden></video>
 <canvas id="fore" hidden></canvas><canvas id="sky"></canvas><canvas id="world" aria-label="3D 粒子圣诞树，拖动旋转，点击切换聚散"></canvas><canvas id="magic"></canvas>
 <div id="shading"></div>
 <div class="greeting"><i></i>Merry Christmas<i></i></div>
@@ -22,7 +22,7 @@
 <button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5"/></svg></button>
 </div>
 </header>
-<div id="status" hidden aria-live="polite"></div>
+<button id="status" hidden aria-live="polite"></button>
 <div class="dock">
 <div class="actions">
 <button id="flip" hidden title="切换前后摄像头" aria-label="切换前后摄像头"><svg viewBox="0 0 24 24"><path d="M5 6h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><path d="M16 12a4 4 0 0 0-7.6-.9L7 12m0-3v3h3m-2 2a4 4 0 0 0 7.6.9L17 14m0 3v-3h-3"/></svg></button>
@@ -51,5 +51,5 @@
 <div id="focus" hidden tabindex="0" role="button" aria-label="收起照片"><img alt="圣诞相片"><span>松开手指或轻点收起</span></div>
 
 </main>
-<script type="module" src="main.js?v=visible5"></script>
+<script type="module" src="main.js?v=live6"></script>
 </body></html>

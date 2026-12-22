@@ -33,17 +33,17 @@ export function createDetail(renderer,scene,camera,rig,unit){
  let initialized=false
  return function draw(w,h,scale,full){
   const base=unit.value
-  if(!initialized){
-   renderer.setRenderTarget(target)
-   initialized=gpu.checkFramebufferStatus(gpu.FRAMEBUFFER)===gpu.FRAMEBUFFER_COMPLETE
-   renderer.setRenderTarget(null)
-   if(!initialized){target.dispose();delete renderer.domElement.dataset.detail;return false}
-  }
   if(full){
    camera.layers.enableAll()
    renderer.render(scene,camera)
    camera.layers.set(0)
    return true
+  }
+  if(!initialized){
+   renderer.setRenderTarget(target)
+   initialized=gpu.checkFramebufferStatus(gpu.FRAMEBUFFER)===gpu.FRAMEBUFFER_COMPLETE
+   renderer.setRenderTarget(null)
+   if(!initialized){target.dispose();delete renderer.domElement.dataset.detail;return false}
   }
   rig.updateMatrixWorld();camera.updateMatrixWorld()
   center.set(0,.29,0).applyMatrix4(rig.matrixWorld).project(camera)
